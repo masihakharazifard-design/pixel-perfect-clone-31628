@@ -16,17 +16,18 @@ export type Database = {
     Tables: {
       app_settings: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -44,6 +45,7 @@ export type Database = {
           record_id: string | null
           tabel: string
         }
+        ComputedFields: never
         Insert: {
           actie: string
           actor_id?: string | null
@@ -70,17 +72,18 @@ export type Database = {
       }
       availability: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -89,19 +92,20 @@ export type Database = {
       employees: {
         Row: {
           archived_at: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at?: string
         }
         Update: {
           archived_at?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -118,6 +122,7 @@ export type Database = {
           tekst: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auteur_id?: string | null
           auteur_naam?: string
@@ -149,6 +154,7 @@ export type Database = {
           tekst: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           datum: string
@@ -178,6 +184,7 @@ export type Database = {
           project_id: string
           uploader_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bestandsnaam: string
           created_at?: string
@@ -202,17 +209,18 @@ export type Database = {
       }
       project_meta: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at?: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -232,6 +240,7 @@ export type Database = {
           updated_at: string
           volgnummer: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duur?: number
@@ -263,19 +272,20 @@ export type Database = {
       projects: {
         Row: {
           archived_at: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at?: string
         }
         Update: {
           archived_at?: string | null
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
         }
@@ -283,17 +293,18 @@ export type Database = {
       }
       rol_rechten: {
         Row: {
-          rechten: Json
+          rechten: NonNullable<Json>
           rol: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          rechten?: Json
+          rechten?: NonNullable<Json>
           rol: string
           updated_at?: string
         }
         Update: {
-          rechten?: Json
+          rechten?: NonNullable<Json>
           rol?: string
           updated_at?: string
         }
@@ -318,6 +329,7 @@ export type Database = {
           updated_at: string
           uren: number
         }
+        ComputedFields: never
         Insert: {
           beoordeeld_door_naam?: string | null
           beoordeeld_op?: string | null
@@ -363,6 +375,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -389,6 +402,7 @@ export type Database = {
           project_id: string
           soort: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -419,7 +433,7 @@ export type Database = {
     }
     Functions: {
       admin_list_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
@@ -440,10 +454,10 @@ export type Database = {
       }
       before_user_created_maasmond: { Args: { event: Json }; Returns: Json }
       bootstrap_my_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
-      can_plan: { Args: never; Returns: boolean }
+      can_plan: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -452,10 +466,10 @@ export type Database = {
         Returns: boolean
       }
       heeft_recht: { Args: { _recht: string }; Returns: boolean }
-      is_admin: { Args: never; Returns: boolean }
-      is_member: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_projectleider_van: { Args: { _pid: string }; Returns: boolean }
-      is_staff: { Args: never; Returns: boolean }
+      is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       lees_geschiedenis: {
         Args: { _limit?: number; _record_id?: string; _voor?: string }
         Returns: {
@@ -471,7 +485,7 @@ export type Database = {
       }
       mag_gereed_foto_zien: { Args: { _pad: string }; Returns: boolean }
       mag_werk_zien: { Args: { _pid: string }; Returns: boolean }
-      mijn_medewerker_id: { Args: never; Returns: string }
+      mijn_medewerker_id: { Args: Record<PropertyKey, never>; Returns: string }
       patch_app_settings: {
         Args: { _changes?: Json; _expected_updated_at?: string; _paths?: Json }
         Returns: Json

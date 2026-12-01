@@ -78,6 +78,13 @@
       "when": 1795614797512,
       "tag": "0010_rol_rechten_alleen_leden",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796123234844,
+      "tag": "0011_allow_all_logins",
+      "breakpoints": true
     }
   ]
 }
