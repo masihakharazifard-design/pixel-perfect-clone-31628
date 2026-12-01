@@ -59,7 +59,7 @@ export async function upsertRows<T extends WithId>(table: SyncTable, items: T[])
   if (items.length === 0) return [];
   const rows = items.map((item) => ({
     id: item.id,
-    data: item as unknown as Json,
+    data: item as unknown as NonNullable<Json>,
     updated_at: new Date().toISOString(),
   }));
   const { data, error } = await supabase.from(table).upsert(rows).select("id, data");
@@ -225,7 +225,7 @@ export async function loadProjectMetaBatch(projectIds: string[]): Promise<Map<st
 export async function saveProjectMeta(projectId: string, meta: ProjectMeta): Promise<void> {
   const { error } = await supabase
     .from("project_meta")
-    .upsert({ id: projectId, data: meta as unknown as Json, updated_at: new Date().toISOString() });
+    .upsert({ id: projectId, data: meta as unknown as NonNullable<Json>, updated_at: new Date().toISOString() });
   if (error) throw error;
 }
 
