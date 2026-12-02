@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Camera, CheckCircle2, Flag, ChevronLeft, ChevronRight, CloudRain, Download, FileText, HelpCircle, Loader2, LogOut, MapPin, X } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, Flag, ChevronLeft, ChevronRight, CloudRain, Download, FileText, HelpCircle, Loader2, LogOut, MapPin, MessageSquarePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-gate";
 import { gereedFotoUrl, isDubbeleMelding, loadAll, loadGereed, loadWerkGereed, meldGereed, type GereedMelding, type GereedSoort } from "@/lib/store";
@@ -14,6 +14,7 @@ import { mailGereedAanProjectleider } from "@/lib/werkbon.functions";
 import { leesWachtrij, verwerkWachtrij, zetInWachtrij, MAX_POGINGEN, type WachtendeMelding } from "@/lib/gereed-wachtrij";
 import UrenView from "@/components/uren-view";
 import FeedbackBalk from "@/components/feedback-balk";
+import { FeedbackVenster } from "@/components/feedback-venster";
 import { DagfotoHerinnering, InstallatieTip, Rondleiding, useRondleiding } from "@/components/schilder-hulp";
 import { werkbonVoorWerk } from "@/lib/werkplan-gegevens";
 import { werkplanMetAanpassingen } from "@/components/werkplan-venster";
@@ -35,6 +36,8 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
   const [laden, setLaden] = useState(true);
   const [traag, setTraag] = useState(false);
   const rondleiding = useRondleiding(!onTerug); // kantoor-voorbeeld: niet vanzelf openen
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackVersie, setFeedbackVersie] = useState(0);
   useEffect(() => {
     if (!laden) { setTraag(false); return; }
     const t = setTimeout(() => setTraag(true), 20000);
@@ -301,8 +304,10 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
     </article>;
   };
 
+  const paginaNaam = tab === "planning" ? "Mijn planning" : tab === "agenda" ? "Agenda" : "Uren";
   return <div className="min-h-screen bg-[#EEF1F5]" style={{ fontFamily: "var(--font-ui)" }}>
     {rondleiding.open && !laden && <Rondleiding onSluit={rondleiding.sluiten} />}
+    {feedbackOpen && <FeedbackVenster pagina={paginaNaam} onSluit={() => setFeedbackOpen(false)} onVerstuurd={() => setFeedbackVersie((v) => v + 1)} />}
     <header className="bg-white border-b border-[rgba(15,23,42,0.06)] sticky top-0 z-10">
       <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
         {onTerug && <button onClick={onTerug} className="p-1.5 rounded-[10px] text-[#5F6673] hover:bg-[#F2F4F7]" aria-label="Terug naar de planning"><ArrowLeft className="w-5 h-5" /></button>}
@@ -311,6 +316,7 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
           <p className="text-sm font-semibold text-[#23272F] truncate">{mij ? str(mij.naam) : "Mijn planning"}</p>
           {onTerug && <p className="text-xs text-[#5F6673]">Zo ziet deze schilder de app</p>}
         </div>
+        <button onClick={() => setFeedbackOpen(true)} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-sm font-medium text-[#1E3A7B] bg-[#E8EDF7] hover:bg-[#DCE4F3]"><MessageSquarePlus className="w-4 h-4" />Feedback</button>
         <button onClick={rondleiding.openen} className="flex items-center gap-1.5 text-sm text-[#5F6673] hover:text-[#23272F]" aria-label="Uitleg"><HelpCircle className="w-4 h-4" /><span className="hidden sm:inline">Uitleg</span></button>
         {!onTerug && <button onClick={() => void signOut()} className="flex items-center gap-1.5 text-sm text-[#5F6673] hover:text-[#23272F]"><LogOut className="w-4 h-4" />Uitloggen</button>}
       </div>
@@ -320,7 +326,7 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
       </div>
     </header>
     {isOefenModus() && <div className="max-w-2xl mx-auto px-4 pt-3"><p className="text-sm text-[#7A4A00] bg-[#FEF3DC] rounded-[10px] px-3 py-2.5">Oefenomgeving: dit zijn voorbeeldwerken. Probeer gerust een dagfoto of gereedmelding; er gaat niets naar de echte planning en er worden geen e-mails verstuurd.</p></div>}
-    <div className="max-w-2xl mx-auto"><FeedbackBalk pagina={tab === "planning" ? "Mijn planning" : tab === "agenda" ? "Agenda" : "Uren"} kantoor={false} /></div>
+    <div className="max-w-2xl mx-auto"><FeedbackBalk key={feedbackVersie} pagina={paginaNaam} kantoor={false} /></div>
 
     <main className="max-w-2xl mx-auto px-4 py-4 space-y-4">
       {laden && <p className="py-10 flex items-center justify-center gap-2 text-sm text-[#5F6673]"><Loader2 className="w-4 h-4 animate-spin" />Planning laden…</p>}

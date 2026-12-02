@@ -207,14 +207,17 @@ export async function uploadWerkplanPdf(employeeId: string, bestandsnaam: string
 }
 
 // ===== Feedback =====
+// Ook vanuit de oefenomgeving gaat feedback naar de echte database: die moet kantoor juist zien.
+const feedbackImpl = (): Promise<Impl> =>
+  DEMO_MODE ? impl() : (import("./planning-store") as Promise<Impl>);
 export async function loadFeedback(): Promise<FeedbackItem[]> {
-  return (await impl()).loadFeedback();
+  return (await feedbackImpl()).loadFeedback();
 }
 export async function geefFeedback(tekst: string, pagina: string): Promise<FeedbackItem> {
-  return (await impl()).geefFeedback(tekst, pagina);
+  return (await feedbackImpl()).geefFeedback(tekst, isOefenModus() ? `Oefenomgeving – ${pagina}` : pagina);
 }
 export async function zetFeedbackStatus(id: string, status: FeedbackStatus): Promise<void> {
-  return (await impl()).zetFeedbackStatus(id, status);
+  return (await feedbackImpl()).zetFeedbackStatus(id, status);
 }
 
 // ===== Gebruikersbeheer (alleen beheerder; demo: voorbeeldgebruikers) =====

@@ -43,7 +43,7 @@ export default function FeedbackBalk({ pagina, kantoor, extra }: { pagina: strin
   };
 
   const zichtbaar = useMemo(() => (lijst || []).filter((f) =>
-    filter === "alle" ? true : filter === "pagina" ? f.pagina === pagina : f.status !== "opgelost"), [lijst, filter, pagina]);
+    filter === "alle" ? true : filter === "pagina" ? f.pagina === pagina || f.pagina.endsWith(` – ${pagina}`) : f.status !== "opgelost"), [lijst, filter, pagina]);
   const wanneer = (iso: string) => new Date(iso).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   return <div className="flex-shrink-0 border-b border-[rgba(15,23,42,0.06)] bg-white/70">
