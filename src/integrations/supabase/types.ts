@@ -484,6 +484,7 @@ export type Database = {
         }[]
       }
       mag_gereed_foto_zien: { Args: { _pad: string }; Returns: boolean }
+      mag_inloggen: { Args: { _email: string }; Returns: boolean }
       mag_werk_zien: { Args: { _pid: string }; Returns: boolean }
       mijn_medewerker_id: { Args: Record<PropertyKey, never>; Returns: string }
       patch_app_settings: {

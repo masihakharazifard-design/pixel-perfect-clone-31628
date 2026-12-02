@@ -92,6 +92,13 @@
       "when": 1796124951789,
       "tag": "0012_iedereen_planner",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796203424949,
+      "tag": "0013_alleen_maasmond_en_testschilder",
+      "breakpoints": true
     }
   ]
 }
