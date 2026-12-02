@@ -15,7 +15,7 @@ import { LogIn, Loader2, Mail } from "lucide-react";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { LoginAchtergrond } from "@/components/login-achtergrond";
 import { Ctx, ROLE_LABELS, type AppRole } from "@/components/auth-context";
-import { isAllowedLoginEmail } from "@/lib/login-access";
+import { heeftVasteCode, isAllowedLoginEmail } from "@/lib/login-access";
 import { OUDE_RECHTEN, ROLLEN, rechtenVoor, type RechtenPerRol } from "@/lib/rechten";
 import { loadRolRechten } from "@/lib/store";
 
@@ -95,6 +95,13 @@ export function LoginScreen({ melding }: { melding?: string }) {
       return;
     }
     setError("");
+    // Testaccount: geen e-mail sturen, de vaste code invullen
+    if (heeftVasteCode(mail)) {
+      setInfo("Vul de vaste code van het schilder-account in.");
+      setCode("");
+      setStap("code");
+      return;
+    }
     setBezig(true);
     const vraagAan = () =>
       supabase.auth.signInWithOtp({
@@ -138,6 +145,15 @@ export function LoginScreen({ melding }: { melding?: string }) {
     }
     setError("");
     setBezig(true);
+    if (heeftVasteCode(mail)) {
+      const { error: fout } = await supabase.auth.signInWithPassword({ email: mail, password: token });
+      setBezig(false);
+      if (fout) {
+        console.warn("Inloggen testaccount mislukt:", fout.status, fout.message);
+        setError("Deze code klopt niet.");
+      }
+      return;
+    }
     let { error: err } = await supabase.auth.verifyOtp({ email: mail, token, type: "email" });
     // Bij de allereerste keer inloggen is het een aanmeldcode; die wordt soms alleen als "signup" geaccepteerd.
     if (err && !/expired|verlopen/i.test(err.message)) {
@@ -228,7 +244,7 @@ export function LoginScreen({ melding }: { melding?: string }) {
               autoComplete="one-time-code"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
-              placeholder="Code uit de e-mail"
+              placeholder={heeftVasteCode(email) ? "Vaste code" : "Code uit de e-mail"}
               className="w-full px-3 py-2.5 rounded-md border border-[rgba(15,23,42,0.15)] text-sm tracking-[0.3em] text-[#23272F] outline-none focus:border-[#1E3A7B]"
             />
             <button
@@ -251,14 +267,14 @@ export function LoginScreen({ melding }: { melding?: string }) {
             >
               Ander e-mailadres gebruiken
             </button>
-            <button
+            {!heeftVasteCode(email) && <button
               type="button"
               disabled={bezig}
               onClick={() => void vraagCode()}
               className="w-full text-xs text-[#1E3A7B] font-semibold hover:underline disabled:opacity-60"
             >
               Nieuwe code sturen
-            </button>
+            </button>}
           </form>
         )}
 

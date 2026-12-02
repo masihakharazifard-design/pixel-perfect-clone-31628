@@ -3,7 +3,7 @@
 export const DEMO_MODE = import.meta.env.VITE_DEMO_AUTH_MODE === "true";
 
 // Vast testaccount in de demo: hiermee zie je de app zoals een schilder hem ziet.
-export const DEMO_SCHILDER_EMAIL = "schilder@maasmond.nl";
+export { TESTSCHILDER_EMAIL as DEMO_SCHILDER_EMAIL } from "./login-access";
 
 let gemeld = false;
 if (DEMO_MODE && !gemeld) {
