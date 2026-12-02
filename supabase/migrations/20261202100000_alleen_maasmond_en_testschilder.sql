@@ -24,17 +24,11 @@ GRANT EXECUTE ON FUNCTION public.before_user_created_maasmond(jsonb) TO supabase
 
 -- Welke rol krijgt een nieuw account?
 --  * schilder@maasmond.nl (testaccount) → schilder
---  * staat als medewerker (geen projectleider) bij Medewerkers → schilder
---  * anders → planner
+--  * elk ander toegestaan adres → planner
 CREATE OR REPLACE FUNCTION public.rol_voor_email(_email text)
 RETURNS public.app_role LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT CASE
     WHEN lower(trim(_email)) = 'schilder@maasmond.nl' THEN 'medewerker'::public.app_role
-    WHEN EXISTS (
-      SELECT 1 FROM public.employees e
-      WHERE lower(trim(e.data->>'email')) = lower(trim(_email))
-        AND coalesce(e.data->>'functie', '') <> 'Projectleider'
-    ) THEN 'medewerker'::public.app_role
     ELSE 'planner'::public.app_role END
 $$;
 REVOKE EXECUTE ON FUNCTION public.rol_voor_email(text) FROM PUBLIC, anon, authenticated;
