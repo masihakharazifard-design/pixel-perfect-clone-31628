@@ -97,7 +97,7 @@ export function LoginScreen({ melding }: { melding?: string }) {
     setError("");
     // Testaccount: geen e-mail sturen, de vaste code invullen
     if (heeftVasteCode(mail)) {
-      setInfo("Vul de vaste code van het schilder-account in.");
+      setInfo("Voer uw wachtwoord in.");
       setCode("");
       setStap("code");
       return;
@@ -138,9 +138,9 @@ export function LoginScreen({ melding }: { melding?: string }) {
   const bevestigCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const mail = email.trim().toLowerCase();
-    const token = code.trim();
+    const token = heeftVasteCode(mail) ? code : code.trim();
     if (token.length < 6) {
-      setError("Vul de volledige code uit de e-mail in.");
+      setError(heeftVasteCode(mail) ? "Voer uw wachtwoord in." : "Vul de volledige code uit de e-mail in.");
       return;
     }
     setError("");
@@ -150,7 +150,7 @@ export function LoginScreen({ melding }: { melding?: string }) {
       setBezig(false);
       if (fout) {
         console.warn("Inloggen testaccount mislukt:", fout.status, fout.message);
-        setError("Deze code klopt niet.");
+        setError("Dit wachtwoord klopt niet.");
       }
       return;
     }
@@ -184,7 +184,7 @@ export function LoginScreen({ melding }: { melding?: string }) {
           <img src={maasmondLogo} alt="Maasmond logo" className="w-14 h-14 rounded-md object-contain mb-3" />
           <h1 className="text-lg font-bold text-[#23272F]">Maasmond planning</h1>
           <p className="text-sm text-[#5F6673] mt-1">
-            {stap === "email" ? "Vul je Maasmond e-mailadres in om in te loggen" : "Vul de code uit je e-mail in"}
+            {stap === "email" ? "Vul je Maasmond e-mailadres in om in te loggen" : heeftVasteCode(email) ? "Voer uw wachtwoord in" : "Vul de code uit je e-mail in"}
           </p>
         </div>
 
@@ -236,15 +236,16 @@ export function LoginScreen({ melding }: { melding?: string }) {
         ) : (
           <form onSubmit={bevestigCode} className="space-y-3">
             <label className="block text-xs font-semibold text-[#23272F]" htmlFor="login-code">
-              Inlogcode
+              {heeftVasteCode(email) ? "Wachtwoord" : "Inlogcode"}
             </label>
             <input
               id="login-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
+              type={heeftVasteCode(email) ? "password" : "text"}
+              inputMode={heeftVasteCode(email) ? "text" : "numeric"}
+              autoComplete={heeftVasteCode(email) ? "current-password" : "one-time-code"}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
-              placeholder={heeftVasteCode(email) ? "Vaste code" : "Code uit de e-mail"}
+              onChange={(e) => setCode(heeftVasteCode(email) ? e.target.value : e.target.value.replace(/\D/g, "").slice(0, 10))}
+              placeholder={heeftVasteCode(email) ? "Voer uw wachtwoord in" : "Code uit de e-mail"}
               className="w-full px-3 py-2.5 rounded-md border border-[rgba(15,23,42,0.15)] text-sm tracking-[0.3em] text-[#23272F] outline-none focus:border-[#1E3A7B]"
             />
             <button
