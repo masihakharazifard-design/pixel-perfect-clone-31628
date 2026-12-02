@@ -8,6 +8,8 @@ import { datumLang } from "@/lib/werkbon";
 import { downloadBlob, logoDataUrl, maakWerkplanPdf, werkplanBestandsnaam } from "@/lib/werkplan-pdf";
 import { regentOp } from "@/components/weer-advies";
 import { DEMO_MODE, DEMO_SCHILDER_EMAIL } from "@/lib/demo-mode";
+import { isOefenModus } from "@/lib/oefen-modus";
+const isVoorbeeld = () => DEMO_MODE || isOefenModus();
 import { mailGereedAanProjectleider } from "@/lib/werkbon.functions";
 import { leesWachtrij, verwerkWachtrij, zetInWachtrij, MAX_POGINGEN, type WachtendeMelding } from "@/lib/gereed-wachtrij";
 import UrenView from "@/components/uren-view";
@@ -30,6 +32,12 @@ const str = (x: unknown) => (x == null ? "" : String(x));
 export default function SchilderApp({ employeeId, onTerug }: { employeeId?: string; onTerug?: () => void }) {
   const { user, signOut } = useAuth();
   const [laden, setLaden] = useState(true);
+  const [traag, setTraag] = useState(false);
+  useEffect(() => {
+    if (!laden) { setTraag(false); return; }
+    const t = setTimeout(() => setTraag(true), 20000);
+    return () => clearTimeout(t);
+  }, [laden]);
   const [fout, setFout] = useState("");
   const [werken, setWerken] = useState<Map<string, Rec>>(new Map());
   const [mensen, setMensen] = useState<Map<string, string>>(new Map());
@@ -47,11 +55,15 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
     let weg = false;
     (async () => {
       try {
+        // Oefenomgeving: zorg dat de voorbeeldschilder iets ingepland heeft
+        if (isVoorbeeld() && (user?.email || "").toLowerCase() === DEMO_SCHILDER_EMAIL) {
+          try { await (await import("@/lib/demo-planning-store")).zorgVoorDemoSchilderPlanning(); } catch { /* alleen voorbeelddata */ }
+        }
         const d = await loadAll<Rec, Rec, Rec, Record<string, unknown>>();
         const email = (user?.email || "").toLowerCase();
         let ik = employeeId ? d.employees.find((e) => e.id === employeeId) : d.employees.find((e) => str(e.email).toLowerCase() === email && email);
         // Demo: het vaste schilder-account bekijkt de app als de eerste schilder uit de demogegevens
-        if (!ik && DEMO_MODE && email === DEMO_SCHILDER_EMAIL) ik = d.employees.find((e) => str(e.functie).toLowerCase() === "schilder");
+        if (!ik && isVoorbeeld() && email === DEMO_SCHILDER_EMAIL) ik = d.employees.find((e) => str(e.functie).toLowerCase() === "schilder");
         if (weg) return;
         if (!ik) { setFout("Je e-mailadres is nog niet gekoppeld aan een medewerker. Vraag de planning om je e-mailadres bij Medewerkers in te vullen."); return; }
         setMij(ik);
@@ -131,7 +143,7 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
     if (soort === "dag") setGereed((cur) => [g, ...cur.filter((x) => !(x.projectId === g.projectId && x.datum === g.datum))]);
     else {
       setWerkGereed((cur) => [g, ...cur.filter((x) => x.projectId !== g.projectId)]);
-      if (!DEMO_MODE) void mailGereedAanProjectleider({ data: { gereedId: g.id } }).catch(() => { /* mail is een extraatje */ });
+      if (!isVoorbeeld()) void mailGereedAanProjectleider({ data: { gereedId: g.id } }).catch(() => { /* mail is een extraatje */ });
     }
     return g;
   };
@@ -297,10 +309,12 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
           className={`px-4 py-1.5 rounded-full text-sm font-medium ${tab === t ? "bg-[#1E3A7B] text-white" : "text-[#5F6673] hover:bg-[#F2F4F7]"}`}>{t === "planning" ? "Mijn planning" : t === "agenda" ? "Agenda" : "Uren"}</button>)}
       </div>
     </header>
+    {isOefenModus() && <div className="max-w-2xl mx-auto px-4 pt-3"><p className="text-sm text-[#7A4A00] bg-[#FEF3DC] rounded-[10px] px-3 py-2.5">Oefenomgeving: dit zijn voorbeeldwerken. Probeer gerust een dagfoto of gereedmelding; er gaat niets naar de echte planning en er worden geen e-mails verstuurd.</p></div>}
     <div className="max-w-2xl mx-auto"><FeedbackBalk pagina={tab === "planning" ? "Mijn planning" : tab === "agenda" ? "Agenda" : "Uren"} kantoor={false} /></div>
 
     <main className="max-w-2xl mx-auto px-4 py-4 space-y-4">
       {laden && <p className="py-10 flex items-center justify-center gap-2 text-sm text-[#5F6673]"><Loader2 className="w-4 h-4 animate-spin" />Planning laden…</p>}
+      {laden && traag && <p className="bg-white rounded-lg p-4 text-sm text-[#A42A1E]">Het laden duurt erg lang. Controleer je internetverbinding en ververs de pagina. Blijft dit gebeuren, stuur dan een schermafbeelding van dit bericht naar de planning. (Stap: planning ophalen)</p>}
       {!laden && fout && <p className="bg-white rounded-lg p-4 text-sm text-[#A42A1E]">{fout}</p>}
 
       {!laden && !fout && tab === "planning" && <>

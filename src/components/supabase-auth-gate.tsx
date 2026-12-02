@@ -16,6 +16,26 @@ import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { LoginAchtergrond } from "@/components/login-achtergrond";
 import { Ctx, ROLE_LABELS, type AppRole } from "@/components/auth-context";
 import { heeftVasteCode, isAllowedLoginEmail } from "@/lib/login-access";
+import { zetOefenModus } from "@/lib/oefen-modus";
+
+function BezigMetInloggen({ onUitloggen }: { onUitloggen: () => void }) {
+  const [traag, setTraag] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setTraag(true), 20000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#F2F4F7] px-4" style={{ fontFamily: "var(--font-ui)" }}>
+      <div className="w-full max-w-sm text-center space-y-3">
+        <p className="flex items-center justify-center gap-2 text-sm text-[#5F6673]"><Loader2 className="w-4 h-4 animate-spin" />Bezig met inloggen…</p>
+        {traag && <>
+          <p className="bg-white rounded-lg p-4 text-sm text-[#A42A1E]">Het inloggen duurt erg lang. Ververs de pagina. Blijft dit gebeuren, stuur dan een schermafbeelding van dit bericht naar de planning. (Stap: rol ophalen)</p>
+          <button onClick={onUitloggen} className="text-sm text-[#1E3A7B] font-semibold hover:underline">Uitloggen</button>
+        </>}
+      </div>
+    </div>
+  );
+}
 import { OUDE_RECHTEN, ROLLEN, rechtenVoor, type RechtenPerRol } from "@/lib/rechten";
 import { loadRolRechten } from "@/lib/store";
 
@@ -333,6 +353,9 @@ export default function SupabaseAuthGate({ children }: { children: ReactNode }) 
       return;
     }
     let cancelled = false;
+    // Het testaccount werkt met voorbeeldgegevens (oefenomgeving); de rol komt wel uit de database
+    zetOefenModus(heeftVasteCode(user.email ?? ""));
+    setRolesReady(false);
 
     const leesRollen = async (): Promise<AppRole[]> => {
       const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
@@ -368,7 +391,9 @@ export default function SupabaseAuthGate({ children }: { children: ReactNode }) 
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  // Alleen opnieuw als er iemand anders inlogt (niet bij elke sessieverversing)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -378,6 +403,9 @@ export default function SupabaseAuthGate({ children }: { children: ReactNode }) 
   if (!ready) return <div className="min-h-screen bg-[#F2F4F7]" />;
 
   if (!user) return <LoginScreen />;
+
+  // Eerst weten welke rol iemand heeft, anders start het kantoorscherm voor een schilder
+  if (!rolesReady) return <BezigMetInloggen onUitloggen={() => void signOut()} />;
 
   if (rolesReady && roles.length === 0) {
     return (

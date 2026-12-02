@@ -2,6 +2,7 @@
 // uitsluitend de Supabase-store. Geen kruiselingse fallback tussen beide paden.
 import type { Taak } from "./taken";
 import { DEMO_MODE } from "./demo-mode";
+import { bijOefenWissel, isOefenModus } from "./oefen-modus";
 import type {
   LoadAllResult,
   PersonalNote,
@@ -28,9 +29,11 @@ export { berekenUren } from "./store-types";
 type Impl = typeof import("./planning-store");
 
 let cache: Promise<Impl> | null = null;
+// Wisselt het testaccount naar de oefenomgeving, dan de volgende keer de juiste store laden
+bijOefenWissel(() => { cache = null; });
 function impl(): Promise<Impl> {
   if (!cache) {
-    cache = DEMO_MODE
+    cache = DEMO_MODE || isOefenModus()
       ? (import("./demo-planning-store") as unknown as Promise<Impl>)
       : (import("./planning-store") as Promise<Impl>);
   }
