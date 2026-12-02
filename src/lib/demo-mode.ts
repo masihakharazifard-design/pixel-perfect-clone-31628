@@ -2,6 +2,9 @@
 // Productie draait met VITE_DEMO_AUTH_MODE=false (of zonder de variabele).
 export const DEMO_MODE = import.meta.env.VITE_DEMO_AUTH_MODE === "true";
 
+// Vast testaccount in de demo: hiermee zie je de app zoals een schilder hem ziet.
+export const DEMO_SCHILDER_EMAIL = "schilder@maasmond.nl";
+
 let gemeld = false;
 if (DEMO_MODE && !gemeld) {
   gemeld = true;

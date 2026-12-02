@@ -5,10 +5,14 @@ import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { LoginAchtergrond } from "@/components/login-achtergrond";
 import { Ctx, ROLE_LABELS } from "@/components/auth-context";
 import { STANDAARD_RECHTEN } from "@/lib/rechten";
+import { DEMO_SCHILDER_EMAIL } from "@/lib/demo-mode";
 
 // DEMO MODE: geen Supabase, geen OTP, geen e-mail. Alles wat wordt ingevuld wordt geaccepteerd.
 const SESSION_KEY = "maasmond-demo-session";
 const OUDE_DEMO_KEY = "maasmond-demo-user";
+
+const DEMO_SCHILDER_CODE = "123456";
+const isDemoSchilder = (email: string) => email.trim().toLowerCase() === DEMO_SCHILDER_EMAIL;
 
 interface DemoSession {
   email: string;
@@ -26,9 +30,10 @@ function leesSessie(): DemoSession | null {
   }
 }
 
-function DemoLoginScreen({ onLogin }: { onLogin: (email: string) => void }) {
+function DemoLoginScreen({ onLogin }: { onLogin: (email: string) => void | Promise<void> }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [fout, setFout] = useState("");
 
   return (
     <div
@@ -39,7 +44,11 @@ function DemoLoginScreen({ onLogin }: { onLogin: (email: string) => void }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onLogin(email.trim() || "demo@maasmond.nl");
+          if (isDemoSchilder(email) && code.trim() !== DEMO_SCHILDER_CODE) {
+            setFout("Verkeerde code voor het schilder-account.");
+            return;
+          }
+          void onLogin(email.trim().toLowerCase() || "demo@maasmond.nl");
         }}
         className="relative w-full max-w-sm bg-white rounded-lg border border-[rgba(15,23,42,0.08)] p-7 shadow-sm space-y-3"
       >
@@ -71,6 +80,8 @@ function DemoLoginScreen({ onLogin }: { onLogin: (email: string) => void }) {
           className="w-full px-3 py-2.5 rounded-md border border-[rgba(15,23,42,0.15)] text-sm tracking-[0.2em] text-[#23272F] outline-none focus:border-[#1E3A7B]"
         />
 
+        {fout && <p className="text-xs text-[#A42A1E]">{fout}</p>}
+
         <button
           type="submit"
           className="w-full flex items-center justify-center gap-2.5 py-2.5 rounded-md bg-[#1E3A7B] text-white text-sm font-semibold hover:bg-[#1E3A7B]"
@@ -80,6 +91,9 @@ function DemoLoginScreen({ onLogin }: { onLogin: (email: string) => void }) {
         </button>
         <p className="text-[11px] text-[#5F6673] text-center">
           Demo-modus: er worden geen echte gegevens of e-mails verstuurd.
+        </p>
+        <p className="text-[11px] text-[#5F6673] text-center">
+          Als schilder kijken: {DEMO_SCHILDER_EMAIL} met code {DEMO_SCHILDER_CODE}.
         </p>
       </form>
       </LoginAchtergrond>
@@ -101,7 +115,10 @@ export default function DemoAuthGate({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
-  const login = (email: string) => {
+  const login = async (email: string) => {
+    if (isDemoSchilder(email)) {
+      try { await (await import("@/lib/demo-planning-store")).zorgVoorDemoSchilderPlanning(); } catch { /* alleen voorbeelddata */ }
+    }
     const s: DemoSession = { email, ingelogdOp: new Date().toISOString() };
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(s));
@@ -135,7 +152,9 @@ export default function DemoAuthGate({ children }: { children: ReactNode }) {
   } as unknown as User;
 
   return (
-    <Ctx.Provider value={{ user: demoUser, roles: ["beheerder"], roleLabel: ROLE_LABELS.beheerder, rechten: STANDAARD_RECHTEN.beheerder, signOut }}>
+    <Ctx.Provider value={isDemoSchilder(sessie.email)
+      ? { user: demoUser, roles: ["medewerker"], roleLabel: ROLE_LABELS.medewerker, rechten: STANDAARD_RECHTEN.medewerker, signOut }
+      : { user: demoUser, roles: ["beheerder"], roleLabel: ROLE_LABELS.beheerder, rechten: STANDAARD_RECHTEN.beheerder, signOut }}>
       {children}
     </Ctx.Provider>
   );

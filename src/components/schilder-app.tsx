@@ -7,7 +7,7 @@ import { verkleinFoto } from "@/lib/foto";
 import { datumLang } from "@/lib/werkbon";
 import { downloadBlob, logoDataUrl, maakWerkplanPdf, werkplanBestandsnaam } from "@/lib/werkplan-pdf";
 import { regentOp } from "@/components/weer-advies";
-import { DEMO_MODE } from "@/lib/demo-mode";
+import { DEMO_MODE, DEMO_SCHILDER_EMAIL } from "@/lib/demo-mode";
 import { mailGereedAanProjectleider } from "@/lib/werkbon.functions";
 import { leesWachtrij, verwerkWachtrij, zetInWachtrij, MAX_POGINGEN, type WachtendeMelding } from "@/lib/gereed-wachtrij";
 import UrenView from "@/components/uren-view";
@@ -49,7 +49,9 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
       try {
         const d = await loadAll<Rec, Rec, Rec, Record<string, unknown>>();
         const email = (user?.email || "").toLowerCase();
-        const ik = employeeId ? d.employees.find((e) => e.id === employeeId) : d.employees.find((e) => str(e.email).toLowerCase() === email && email);
+        let ik = employeeId ? d.employees.find((e) => e.id === employeeId) : d.employees.find((e) => str(e.email).toLowerCase() === email && email);
+        // Demo: het vaste schilder-account bekijkt de app als de eerste schilder uit de demogegevens
+        if (!ik && DEMO_MODE && email === DEMO_SCHILDER_EMAIL) ik = d.employees.find((e) => str(e.functie).toLowerCase() === "schilder");
         if (weg) return;
         if (!ik) { setFout("Je e-mailadres is nog niet gekoppeld aan een medewerker. Vraag de planning om je e-mailadres bij Medewerkers in te vullen."); return; }
         setMij(ik);

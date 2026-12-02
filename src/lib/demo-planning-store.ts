@@ -70,6 +70,40 @@ function read(): DemoData {
   return seed;
 }
 
+// Demo-schilderaccount: zorg dat de eerste schilder de komende werkdagen iets ingepland heeft,
+// zodat je bij het inloggen als schilder echt een planning en agenda ziet.
+export async function zorgVoorDemoSchilderPlanning(): Promise<void> {
+  await ensureProjectsInIdb();
+  const projects = await loadDemoProjects<Record<string, unknown> & { id: string }>();
+  const d = read();
+  const s = (x: unknown) => (x == null ? "" : String(x));
+  const schilder = (d.employees as Record<string, unknown>[]).find((e) => s(e.functie).toLowerCase() === "schilder");
+  if (!schilder) return;
+  const werk = projects.find((p) => s(p.afdeling) === "Schilderwerk" && s(p.status) !== "Afgerond") ?? projects[0];
+  if (!werk) return;
+  const avail = d.availability as Record<string, unknown>[];
+  const dag = (dt: Date) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  const vandaag = dag(new Date());
+  const heeftAl = avail.some((a) => a.employeeId === schilder.id && a.status === "Ingepland" && a.projectId && s(a.date) >= vandaag);
+  if (heeftAl) return;
+  const datum = new Date();
+  let toegevoegd = 0;
+  while (toegevoegd < 5) {
+    const wd = datum.getDay();
+    const ds = dag(datum);
+    // "Beschikbaar" mag plaatsmaken voor een inplanning
+    for (let i = avail.length - 1; i >= 0; i--) if (avail[i].employeeId === schilder.id && avail[i].date === ds && avail[i].status === "Beschikbaar") avail.splice(i, 1);
+    if (wd !== 0 && wd !== 6 && !avail.some((a) => a.employeeId === schilder.id && a.date === ds)) {
+      avail.push({ id: "demo-schilder-" + ds, employeeId: schilder.id, date: ds, startTime: "07:30", endTime: "16:00", status: "Ingepland", note: s(werk.projectnaam), projectId: werk.id });
+      toegevoegd++;
+    } else if (wd !== 0 && wd !== 6) {
+      toegevoegd++; // dag heeft al iets (bijv. vakantie): overslaan
+    }
+    datum.setDate(datum.getDate() + 1);
+  }
+  try { write(d); } catch { /* opslag vol: niet erg */ }
+}
+
 export class DemoStorageFullError extends Error {
   constructor() {
     super("De Excel-import kon niet worden opgeslagen omdat de lokale demo-opslag vol is.");
