@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Camera, CheckCircle2, Flag, ChevronLeft, ChevronRight, CloudRain, Download, FileText, Loader2, LogOut, MapPin, X } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, Flag, ChevronLeft, ChevronRight, CloudRain, Download, FileText, HelpCircle, Loader2, LogOut, MapPin, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-gate";
 import { gereedFotoUrl, isDubbeleMelding, loadAll, loadGereed, loadWerkGereed, meldGereed, type GereedMelding, type GereedSoort } from "@/lib/store";
@@ -14,6 +14,7 @@ import { mailGereedAanProjectleider } from "@/lib/werkbon.functions";
 import { leesWachtrij, verwerkWachtrij, zetInWachtrij, MAX_POGINGEN, type WachtendeMelding } from "@/lib/gereed-wachtrij";
 import UrenView from "@/components/uren-view";
 import FeedbackBalk from "@/components/feedback-balk";
+import { DagfotoHerinnering, InstallatieTip, Rondleiding, useRondleiding } from "@/components/schilder-hulp";
 import { werkbonVoorWerk } from "@/lib/werkplan-gegevens";
 import { werkplanMetAanpassingen } from "@/components/werkplan-venster";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
@@ -33,6 +34,7 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
   const { user, signOut } = useAuth();
   const [laden, setLaden] = useState(true);
   const [traag, setTraag] = useState(false);
+  const rondleiding = useRondleiding(!onTerug); // kantoor-voorbeeld: niet vanzelf openen
   useEffect(() => {
     if (!laden) { setTraag(false); return; }
     const t = setTimeout(() => setTraag(true), 20000);
@@ -243,6 +245,12 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
   const schuifMaand = (n: number) => { const d = new Date(maand + "-01T12:00:00"); d.setMonth(d.getMonth() + n); setMaand(ds(d).slice(0, 7)); };
 
   // Eén werk op één dag: werknummer, datum, omschrijving, adres, werkplan en gereed melden
+  // Werken van vandaag waar nog geen dagfoto van is (en die nog niet helemaal klaar zijn)
+  const zonderDagfoto = (dagen.find(([d]) => d === vandaag)?.[1] || []).filter((a) =>
+    !gereed.some((x) => x.projectId === a.projectId && x.datum === vandaag)
+    && !wachtend.some((x) => (x.soort || "dag") === "dag" && x.projectId === a.projectId && x.datum === vandaag)
+    && !werkGereed.some((x) => x.projectId === a.projectId));
+
   const kaart = (a: Regel, datum: string) => {
     const p = werken.get(a.projectId!);
     const adres = adresVan(p);
@@ -294,6 +302,7 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
   };
 
   return <div className="min-h-screen bg-[#EEF1F5]" style={{ fontFamily: "var(--font-ui)" }}>
+    {rondleiding.open && !laden && <Rondleiding onSluit={rondleiding.sluiten} />}
     <header className="bg-white border-b border-[rgba(15,23,42,0.06)] sticky top-0 z-10">
       <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
         {onTerug && <button onClick={onTerug} className="p-1.5 rounded-[10px] text-[#5F6673] hover:bg-[#F2F4F7]" aria-label="Terug naar de planning"><ArrowLeft className="w-5 h-5" /></button>}
@@ -302,6 +311,7 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
           <p className="text-sm font-semibold text-[#23272F] truncate">{mij ? str(mij.naam) : "Mijn planning"}</p>
           {onTerug && <p className="text-xs text-[#5F6673]">Zo ziet deze schilder de app</p>}
         </div>
+        <button onClick={rondleiding.openen} className="flex items-center gap-1.5 text-sm text-[#5F6673] hover:text-[#23272F]" aria-label="Uitleg"><HelpCircle className="w-4 h-4" /><span className="hidden sm:inline">Uitleg</span></button>
         {!onTerug && <button onClick={() => void signOut()} className="flex items-center gap-1.5 text-sm text-[#5F6673] hover:text-[#23272F]"><LogOut className="w-4 h-4" />Uitloggen</button>}
       </div>
       <div className="max-w-2xl mx-auto px-4 pb-2 flex gap-1">
@@ -318,6 +328,8 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
       {!laden && fout && <p className="bg-white rounded-lg p-4 text-sm text-[#A42A1E]">{fout}</p>}
 
       {!laden && !fout && tab === "planning" && <>
+        {!onTerug && <InstallatieTip />}
+        {!onTerug && <DagfotoHerinnering ontbreekt={zonderDagfoto.length} werkNaam={werkLabel(zonderDagfoto[0]?.projectId)} onMaakFoto={() => zonderDagfoto[0] && kiesFoto(zonderDagfoto[0])} />}
         <div className="flex justify-end">
           <button onClick={() => void werkplanPdf()} className="px-3 py-2 text-sm rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white text-[#23272F] flex items-center gap-1.5"><Download className="w-4 h-4" />Alle werkplannen (2 weken)</button>
         </div>
