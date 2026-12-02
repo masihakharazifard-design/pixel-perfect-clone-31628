@@ -97,7 +97,7 @@ export function LoginScreen({ melding }: { melding?: string }) {
     setError("");
     // Testaccount: geen e-mail sturen, de vaste code invullen
     if (heeftVasteCode(mail)) {
-      setInfo("Voer uw wachtwoord in.");
+      setInfo("");
       setCode("");
       setStap("code");
       return;
@@ -246,15 +246,15 @@ export function LoginScreen({ melding }: { melding?: string }) {
               value={code}
               onChange={(e) => setCode(heeftVasteCode(email) ? e.target.value : e.target.value.replace(/\D/g, "").slice(0, 10))}
               placeholder={heeftVasteCode(email) ? "Voer uw wachtwoord in" : "Code uit de e-mail"}
-              className="w-full px-3 py-2.5 rounded-md border border-[rgba(15,23,42,0.15)] text-sm tracking-[0.3em] text-[#23272F] outline-none focus:border-[#1E3A7B]"
+              className={`w-full px-3 py-2.5 rounded-md border border-[rgba(15,23,42,0.15)] text-sm ${heeftVasteCode(email) ? "" : "tracking-[0.3em]"} text-[#23272F] outline-none focus:border-[#1E3A7B]`}
             />
             <button
               type="submit"
               disabled={bezig}
               className="w-full flex items-center justify-center gap-2.5 py-2.5 rounded-md bg-[#1E3A7B] text-white text-sm font-semibold hover:bg-[#1E3A7B] disabled:opacity-60"
             >
-              {bezig ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
-              Bevestigen
+              {bezig ? <Loader2 className="w-4 h-4 animate-spin" /> : heeftVasteCode(email) ? <LogIn className="w-4 h-4" /> : <Mail className="w-4 h-4" />}
+              {heeftVasteCode(email) ? "Inloggen" : "Bevestigen"}
             </button>
             <button
               type="button"
