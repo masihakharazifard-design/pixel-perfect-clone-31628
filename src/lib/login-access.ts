@@ -1,4 +1,5 @@
-// Mirrors the server-side allow rule (any valid email); the database remains authoritative for roles.
+// Mirrors the server-side allow rule (public.mag_inloggen); the database remains authoritative for roles.
 export function isAllowedLoginEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const normalized = email.trim().toLowerCase();
+  return /^[^\s@]+@maasmond\.nl$/.test(normalized) || normalized === "tyas@msoftware.nl";
 }

@@ -33,8 +33,8 @@ function tokensUitAdres(): { access_token: string; refresh_token: string } | nul
 const OUDE_DEMO_KEY = "maasmond-demo-user";
 
 const MSG = {
-  domein: "Vul een geldig e-mailadres in.",
-  verzonden: "We hebben een inlogcode naar je e-mailadres gestuurd. Gebruik altijd de code uit de nieuwste e-mail.",
+  domein: "Gebruik je Maasmond e-mailadres om in te loggen.",
+  verzonden: "We hebben een inlogcode naar je Maasmond e-mailadres gestuurd. Gebruik altijd de code uit de nieuwste e-mail.",
   geenRol:
     "Je account is aangemeld, maar heeft nog geen toegang tot Maasmond Planning. Neem contact op met de beheerder.",
   fout: "Inloggen is niet gelukt. Probeer het opnieuw.",
@@ -168,7 +168,7 @@ export function LoginScreen({ melding }: { melding?: string }) {
           <img src={maasmondLogo} alt="Maasmond logo" className="w-14 h-14 rounded-md object-contain mb-3" />
           <h1 className="text-lg font-bold text-[#23272F]">Maasmond planning</h1>
           <p className="text-sm text-[#5F6673] mt-1">
-            {stap === "email" ? "Vul je e-mailadres in om in te loggen" : "Vul de code uit je e-mail in"}
+            {stap === "email" ? "Vul je Maasmond e-mailadres in om in te loggen" : "Vul de code uit je e-mail in"}
           </p>
         </div>
 
