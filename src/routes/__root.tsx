@@ -5,7 +5,6 @@ import {
   Link,
   ClientOnly,
   createRootRouteWithContext,
-  useRouter,
   useRouterState,
   HeadContent,
   Scripts,
@@ -39,39 +38,59 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
-  const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+// Na een nieuwe publicatie bestaan de oude programmabestanden niet meer; een scherm dat nog
+// de oude versie had, kan ze dan niet laden. Eén keer verversen haalt de nieuwe versie op.
+const isUpdateFout = (e: unknown) =>
+  /dynamically imported module|Importing a module script failed|error loading dynamically|Loading chunk|ChunkLoadError|Unable to preload CSS/i.test(
+    e instanceof Error ? `${e.name} ${e.message}` : String(e),
+  );
+const HERLAAD_KEY = "maasmond-herladen-na-fout";
 
+function ErrorComponent({ error }: ErrorComponentProps) {
+  console.error(error);
+  const updateFout = isUpdateFout(error);
+  useEffect(() => {
+    if (updateFout) {
+      let alGedaan = false;
+      try { alGedaan = sessionStorage.getItem(HERLAAD_KEY) === "1"; sessionStorage.setItem(HERLAAD_KEY, "1"); } catch { /* */ }
+      if (!alGedaan) { window.location.reload(); return; }
+    }
+    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+  }, [error, updateFout]);
+  // Lukt het daarna weer, dan mag een volgende update opnieuw automatisch verversen
+  useEffect(() => {
+    const t = setTimeout(() => { try { sessionStorage.removeItem(HERLAAD_KEY); } catch { /* */ } }, 15000);
+    return () => clearTimeout(t);
+  }, []);
+
+  const melding = error instanceof Error ? error.message : String(error);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {updateFout ? "Er is een nieuwe versie van de app" : "Deze pagina kon niet worden geladen"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {updateFout
+            ? "Ververs de pagina om de nieuwe versie te laden."
+            : "Ververs de pagina. Blijft dit gebeuren, stuur dan een schermafbeelding van dit bericht naar de planning."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
+            onClick={() => window.location.reload()}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            Pagina verversen
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            Naar het begin
           </a>
         </div>
+        {/* Testfase: de technische melding klein tonen, zodat een schermafbeelding de oorzaak laat zien */}
+        <p className="mt-6 text-[11px] text-muted-foreground break-words">Foutmelding: {melding.slice(0, 300)}</p>
       </div>
     </div>
   );

@@ -312,6 +312,7 @@ export default function SupabaseAuthGate({ children }: { children: ReactNode }) 
   const [ready, setReady] = useState(false);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [rolesReady, setRolesReady] = useState(false);
+  const [rolFout, setRolFout] = useState(false);
   const [rechtenTabel, setRechtenTabel] = useState<RechtenPerRol>({});
 
   useEffect(() => {
@@ -357,21 +358,28 @@ export default function SupabaseAuthGate({ children }: { children: ReactNode }) 
     zetOefenModus(heeftVasteCode(user.email ?? ""));
     setRolesReady(false);
 
+    // Een databasevraag mag het inloggen nooit eindeloos laten hangen
+    const binnen = <T,>(p: PromiseLike<T>, ms = 8000) =>
+      Promise.race([Promise.resolve(p), new Promise<never>((_, nee) => setTimeout(() => nee(new Error("time-out")), ms))]);
+
     const leesRollen = async (): Promise<AppRole[]> => {
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+      const { data, error } = await binnen(supabase.from("user_roles").select("role").eq("user_id", user.id));
+      if (error) throw error;
       return ((data ?? []) as { role: string }[]).map((r) => r.role as AppRole);
     };
 
+    let verbindingFout = false;
     const bepaalRollen = async () => {
       // Maasmond-adressen krijgen automatisch toegang; probeer het meermaals
       // zodat een tijdelijke netwerkfout nooit als "geen toegang" oogt.
       for (let poging = 0; poging < 3; poging++) {
         try {
-          await bootstrapMyRole();
+          await binnen(bootstrapMyRole());
         } catch {
           /* rol kan al bestaan of tijdelijke fout */
         }
-        const gevonden = await leesRollen().catch(() => [] as AppRole[]);
+        const gevonden = await leesRollen().catch(() => { verbindingFout = true; return [] as AppRole[]; });
+        if (gevonden.length > 0) verbindingFout = false;
         if (gevonden.length > 0) return gevonden;
         if (!isAllowedLoginEmail(user.email ?? "")) return [];
         await new Promise((r) => setTimeout(r, 400 * (poging + 1)));
@@ -381,8 +389,9 @@ export default function SupabaseAuthGate({ children }: { children: ReactNode }) 
 
     void bepaalRollen().then(async (gevonden) => {
       // Rechten per rol (bestaat de tabel nog niet, dan gelden de standaardrechten)
-      const tabel = gevonden.length ? await loadRolRechten().catch(() => OUDE_RECHTEN) : {};
+      const tabel = gevonden.length ? await binnen(loadRolRechten()).catch(() => OUDE_RECHTEN) : {};
       if (cancelled) return;
+      setRolFout(gevonden.length === 0 && verbindingFout);
       setRechtenTabel(tabel);
       setRoles(gevonden);
       setRolesReady(true);
@@ -406,6 +415,19 @@ export default function SupabaseAuthGate({ children }: { children: ReactNode }) 
 
   // Eerst weten welke rol iemand heeft, anders start het kantoorscherm voor een schilder
   if (!rolesReady) return <BezigMetInloggen onUitloggen={() => void signOut()} />;
+
+  if (rolesReady && rolFout) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F2F4F7] px-4" style={{ fontFamily: "var(--font-ui)" }}>
+        <div className="w-full max-w-sm bg-white rounded-lg border border-[rgba(15,23,42,0.08)] p-7 shadow-sm text-center space-y-3">
+          <img src={maasmondLogo} alt="Maasmond logo" className="w-14 h-14 rounded-md object-contain mx-auto" />
+          <p className="text-sm text-[#23272F]">Inloggen lukt nu niet: de verbinding met de database gaf geen antwoord. Controleer je internet en probeer het opnieuw.</p>
+          <button onClick={() => window.location.reload()} className="w-full py-2.5 rounded-md bg-[#1E3A7B] text-white text-sm font-semibold">Opnieuw proberen</button>
+          <button onClick={() => void signOut()} className="w-full text-xs text-[#5F6673] hover:text-[#23272F]">Uitloggen</button>
+        </div>
+      </div>
+    );
+  }
 
   if (rolesReady && roles.length === 0) {
     return (
