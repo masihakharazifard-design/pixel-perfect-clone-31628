@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Download, Loader2, Plus, Send, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Download, Loader2, Plus, Search, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-gate";
 import { feestdagOp } from "@/lib/feestdagen";
@@ -217,9 +217,7 @@ export default function UrenView({ employees, availability, werkNaam, zoekWerken
             <button onClick={() => setWeek(plus(week, 7))} className="p-2 text-[#5F6673] hover:text-[#23272F]" aria-label="Volgende week"><ChevronRight className="w-4 h-4" /></button>
           </div>
           {week !== maandagVan(vandaag()) && <button onClick={() => setWeek(maandagVan(vandaag()))} className="text-xs text-[#1E3A7B] font-semibold">Deze week</button>}
-          {!eigen && <select value={mw.id} onChange={(e) => setMwId(e.target.value)} aria-label="Medewerker" className="py-2 px-2 text-sm rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white text-[#23272F] max-w-[15rem]">
-            {mensen.map((m) => <option key={m.id} value={m.id}>{m.naam} · {m.afdeling}</option>)}
-          </select>}
+          {!eigen && mw && <MedewerkerZoeker mensen={mensen} gekozen={mw} onKies={setMwId} />}
         </div>
         <div className="flex items-center gap-1 text-xs">
           {(["concept", "ingediend", "goedgekeurd"] as const).map((s, i) => <span key={s} className="flex items-center gap-1">
@@ -351,5 +349,53 @@ function Accorderen({ employees, werkNaam, beoordelaar }: { employees: UrenMedew
         </div>
       </div>;
     })}
+  </div>;
+}
+
+/** Medewerker kiezen door te zoeken op naam; schilders staan bovenaan. */
+function MedewerkerZoeker({ mensen, gekozen, onKies }: {
+  mensen: { id: string; naam: string; afdeling: string; functie?: string }[];
+  gekozen: { id: string; naam: string; afdeling: string };
+  onKies: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+  const isSchilder = (m: { afdeling: string; functie?: string }) => m.afdeling === "Schilderwerk" || String(m.functie || "").toLowerCase().includes("schilder");
+  const lijst = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return mensen
+      .filter((m) => !t || m.naam.toLowerCase().includes(t) || String(m.functie || "").toLowerCase().includes(t) || m.afdeling.toLowerCase().includes(t))
+      .sort((a, b) => Number(isSchilder(b)) - Number(isSchilder(a)));
+  }, [mensen, q]);
+  const kies = (id: string) => { onKies(id); setOpen(false); setQ(""); };
+  return <div ref={ref} className="relative">
+    <button onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} aria-label="Medewerker kiezen"
+      className="flex items-center gap-2 py-2 px-3 text-sm rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white text-[#23272F] max-w-[16rem]">
+      <span className="truncate">{gekozen.naam}</span>
+      <span className="text-xs text-[#5F6673] truncate">{gekozen.afdeling}</span>
+      <ChevronDown className="w-4 h-4 text-[#5F6673] flex-shrink-0" aria-hidden="true" />
+    </button>
+    {open && <div className="absolute left-0 z-30 mt-1 w-72 bg-white border border-[rgba(15,23,42,0.1)] rounded-[12px] shadow-lg overflow-hidden">
+      <div className="p-2 border-b border-[rgba(15,23,42,0.06)] flex items-center gap-2">
+        <Search className="w-4 h-4 text-[#5F6673]" aria-hidden="true" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Zoek schilder of medewerker…" aria-label="Zoek medewerker"
+          onKeyDown={(e) => { if (e.key === "Enter" && lijst[0]) kies(lijst[0].id); if (e.key === "Escape") setOpen(false); }}
+          className="flex-1 text-sm outline-none bg-transparent text-[#23272F]" />
+      </div>
+      <div role="listbox" className="max-h-72 overflow-y-auto py-1">
+        {lijst.length === 0 && <p className="px-3 py-2 text-sm text-[#5F6673]">Niemand gevonden</p>}
+        {lijst.map((m) => <button key={m.id} role="option" aria-selected={m.id === gekozen.id} onClick={() => kies(m.id)}
+          className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between gap-2 hover:bg-[#F4F6F9] ${m.id === gekozen.id ? "bg-[#EEF1F5] font-semibold" : ""}`}>
+          <span className="truncate text-[#23272F]">{m.naam}</span>
+          <span className="text-xs text-[#5F6673] flex-shrink-0">{m.afdeling}</span>
+        </button>)}
+      </div>
+    </div>}
   </div>;
 }
