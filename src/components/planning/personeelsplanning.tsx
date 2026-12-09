@@ -1172,9 +1172,8 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   const isOpenWerk=(p:Project)=>String(p.statusExcel||"").trim().toUpperCase()==="O"&&(!laatsteImport||p.laatsteImport===laatsteImport);
   const openProjectsProvider=useMemo<OpenProjectsProvider<Project>>(()=>createIndexOpenProjectsProvider<Project>({
     index:projectIndex,
-    // Elk werk met Excel-status "O" staat in de lijst, ook als er al medewerkers op staan
-    // (het label toont of het niet, gedeeltelijk of volledig ingepland is).
-    isHidden:p=>!isOpenWerk(p as Project),
+    // Status "O", maar uit de lijst zodra het werk in de planning staat (minstens één medewerker ingepland)
+    isHidden:p=>!isOpenWerk(p as Project)||aantalIngeplandRef.current(p as Project)>0,
     getAfdelingen:p=>getAllAfds(p as Project),
     // De vestiging is de regio: filteren op Noord, Midden, Zuid of West
     getVestiging:p=>regioVan(p as Project),
