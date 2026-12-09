@@ -1,7 +1,7 @@
 // Onderdeel van de planning-app (uit planning-app.tsx gehaald om het overzichtelijk te houden).
 import { createContext, useContext, lazy } from "react";
 import { X, Filter, AlertTriangle } from "lucide-react";
-import { DEFAULT_PL_NAMEN, normPlAliases } from "@/lib/projectleiders";
+import { DEFAULT_PL_NAMEN, normPlAliases, eenPlNaam } from "@/lib/projectleiders";
 import { feestdagenTussen, feestdagOp } from "@/lib/feestdagen";
 import { toDateStr, shiftDate, weekdayIdx, isWeekendStr, addWorkdays, workdayDiff, shiftPlanRows, schuifVolgendeOp } from "@/lib/werkdagen";
 import { createProjectIndex } from "@/lib/project-index";
@@ -276,7 +276,7 @@ export function plName(p:Project,employees:Employee[]):string{
   const e=employees.find(x=>x.id===p.projectleider);
   if(e)return e.naam;
   const raw=String(p.projectleider||"").trim();
-  return plAliases[raw.toUpperCase()]||raw;
+  return eenPlNaam(raw,plAliases);
 }
 export function tooltipText(row:AvailEntry,proj:Project,employees:Employee[]):string{
   const first=row.isFirstOfDay?"Als eerste uitvoeren · ":"";
@@ -489,7 +489,7 @@ export const plSpelling=new Map<string,string>();
 export function canonPl(naam:string):string{
   const schoon=naam.replace(/\s+/g," ").trim();
   if(!schoon)return "";
-  const alias=plAliases[schoon.toUpperCase()];
+  const alias=eenPlNaam(schoon,plAliases);
   const basis=alias||Object.values(plAliases).find(v=>v.toLowerCase()===schoon.toLowerCase())||schoon;
   const k=basis.toLowerCase();
   if(!plSpelling.has(k))plSpelling.set(k,basis);
