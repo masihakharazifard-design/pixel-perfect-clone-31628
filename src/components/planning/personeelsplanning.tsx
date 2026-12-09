@@ -79,7 +79,17 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
     else if(wnQuery)setSel(null);
   },[wnMatches,wnQuery,projectId]);
   // Zoeken via de vooraf opgebouwde zoekindex, met harde limiet: nooit de volledige lijst mappen.
-  const results=useMemo(()=>searchIndexedProjects(q,20),[q]);
+  // Zonder zoekterm: de openstaande werken (status O) als keuzelijst, met zoekterm: zoekresultaten.
+  const openLijst=useMemo(()=>{
+    const out:Project[]=[];
+    for(const id of projectIndex.getOrder()){
+      const p=getIndexedProject(id);
+      if(p&&String(p.statusExcel||"").trim().toUpperCase()==="O")out.push(p);
+      if(out.length>=200)break;
+    }
+    return out.sort((a,b)=>String(a.werknummer).localeCompare(String(b.werknummer),"nl",{numeric:true}));
+  },[]);
+  const results=useMemo(()=>q.trim()?searchIndexedProjects(q,50):openLijst,[q,openLijst]);
   // Zaterdag en zondag worden standaard overgeslagen; alleen met het vinkje (of als je uitsluitend
   // weekenddagen kiest) worden ze ingepland.
   const [inclWeekend,setInclWeekend]=useState(false);
@@ -172,14 +182,15 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
         </div>}
       </div>}
       {!sel?<div>
-        <Input label="Werk zoeken" value={q} onChange={setQ} placeholder="Werknummer of werknaam..."/>
-        {q.trim()&&<div className="mt-2 border border-[rgba(15,23,42,0.1)] rounded-md divide-y divide-[rgba(15,23,42,0.06)] max-h-64 overflow-y-auto">
-          {results.length===0&&<p className="p-3 text-xs text-[#5F6673]">Geen projecten gevonden.</p>}
+        <Input label="Werk zoeken" value={q} onChange={setQ} placeholder="Typ werknummer, werknaam of opdrachtgever..."/>
+        <p className="mt-1 text-[11px] text-[#5F6673]">{q.trim()?`${results.length}${results.length>=50?"+":""} gevonden`:"Openstaande werken — typ om in alle werken te zoeken"}</p>
+        <div className="mt-1 border border-[rgba(15,23,42,0.1)] rounded-md divide-y divide-[rgba(15,23,42,0.06)] max-h-64 overflow-y-auto" role="listbox" aria-label="Werken">
+          {results.length===0&&<p className="p-3 text-xs text-[#5F6673]">{q.trim()?"Geen werken gevonden.":"Geen openstaande werken. Typ om een werk te zoeken."}</p>}
           {results.map(p=><button key={p.id} type="button" onClick={()=>setSel(p)} className="w-full text-left p-3 hover:bg-[#F8F9FB]">
             <p className="text-sm font-semibold text-[#23272F]">{p.werknummer} – {p.projectnaam}</p>
-            <p className="text-xs text-[#5F6673] truncate">{p.opmerkingen||p.opdrachtgever||"Geen omschrijving"}</p>
+            <p className="text-xs text-[#5F6673] truncate">{[p.opdrachtgever,plName(p,employees),regioVan(p)].filter(Boolean).join(" · ")||"Geen omschrijving"}</p>
           </button>)}
-        </div>}
+        </div>
       </div>:<div className="border border-[rgba(15,23,42,0.1)] rounded-md p-4 space-y-2 bg-[#F8F9FB]">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -1342,7 +1353,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
             {dates.map(d=>{const ds=toDateStr(d);const ps=getEmpProjsDate(e.id,d);const isWE=d.getDay()===0||d.getDay()===6;const abs=absFor(e.id,ds);const sel=rangeStart&&rangeStart.empId===e.id&&rangeStart.date===ds;
             const blockState=dayBlockState(availability,e.id,ds);
             // Cellen met een doorlopende reeks krijgen geen horizontale padding, zodat de balk aansluit
-            const linkedCell=view==="week"&&ps.some(x=>{const s=segInfo(x.row);return s.prev||s.next;});
+            const linkedCell=false; // elke dag een eigen blok
             const cellHol=getDHol(ds);
             return<td key={ds} onClick={ev=>cellClick(e.id,ds,ev)} onContextMenu={ev=>{ev.preventDefault();setCellMenu({empId:e.id,date:ds,x:ev.clientX,y:ev.clientY});}}
               onDragOver={ev=>{if(dragProject||dragBlock)ev.preventDefault();}} onDrop={()=>dropOnCell(e.id,ds)}
@@ -1360,8 +1371,8 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
                     onStart={ev=>{if(view==="week")startResize(ev,a,"date");}} onOpen={()=>setPeriodModal(a)}/>}
                 </div>)}
                 {ps.map(({row,proj},bi)=>{
-                  // Maand: losse blokjes per dag (geen doorlopende balk); week: aansluitende reeksbalken
-                  const seg=view==="maand"?{prev:false,next:false}:segInfo(row);return<div key={row.id} className="group relative">
+                  // Elke dag een eigen blok met de naam van het werk (geen doorlopende lijn)
+                  const seg={prev:false,next:false};return<div key={row.id} className="group relative">
 
                   <button draggable onDragStart={ev=>{ev.stopPropagation();setDragBlock(row);}} onDragEnd={()=>setDragBlock(null)}
                   onContextMenu={ev=>openCellMenu(ev,e.id,ds,row)}
