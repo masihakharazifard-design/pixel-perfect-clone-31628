@@ -1172,7 +1172,8 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       if(p&&(!plFilter||projectleiderKey(p,employees)===plFilter)&&(!regioFilter||regioVan(p)===regioFilter))s.add(a.employeeId);});
     return s;
   },[plFilter,regioFilter,avIdx,visibleDateStrings,visProj,employees]);
-  const shownEmp=plEmpIds?visEmp.filter(e=>plEmpIds.has(e.id)):visEmp;
+  // Regiofilter zonder projectleiderfilter: ook medewerkers die zelf in die regio werken
+  const shownEmp=plEmpIds?visEmp.filter(e=>plEmpIds.has(e.id)||(!plFilter&&!!regioFilter&&e.regio===regioFilter)):visEmp;
 
   // ===== Doorlopende meerdaagse balken =====
   // Alleen regels met hetzelfde reeksId (of aantoonbaar dezelfde doortrekactie) worden

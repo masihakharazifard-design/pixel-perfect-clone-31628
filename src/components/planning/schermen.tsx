@@ -8,13 +8,13 @@ import { loadProjectMeta, saveProjectMeta, EMPTY_META } from "@/lib/store";
 import { useAuth } from "@/components/auth-gate";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { werkKey, type ImportRow } from "@/lib/excel-parse";
-import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, RegioFilter, Select, ConfirmModal } from "./basis";
+import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
 import { PAGE_SIZE, ExcelImportModal } from "./importeren";
 
 // ===== EMPLOYEE FORM =====
 export function EmployeeForm({initial,onSave,onCancel}:{initial:Partial<Employee>;onSave:(e:Employee)=>void;onCancel:()=>void;}){
   const dc=useDC();
-  const [f,setF]=useState<Employee>({id:initial.id||nid(),naam:initial.naam||"",functie:initial.functie||"Stoffeerder",afdeling:initial.afdeling||"Stoffering",telefoon:initial.telefoon||"",email:initial.email||"",competenties:initial.competenties||[],...(initial.contractUren?{contractUren:initial.contractUren}:{})});
+  const [f,setF]=useState<Employee>({id:initial.id||nid(),naam:initial.naam||"",functie:initial.functie||"Stoffeerder",afdeling:initial.afdeling||"Stoffering",telefoon:initial.telefoon||"",email:initial.email||"",competenties:initial.competenties||[],...(initial.contractUren?{contractUren:initial.contractUren}:{}),...(initial.regio?{regio:initial.regio}:{})});
   const [comp,setComp]=useState(f.competenties.join(", "));
   const set=(k:keyof Employee,v:unknown)=>setF(prev=>({...prev,[k]:v}));
   const valid=f.naam&&f.functie&&f.afdeling;
@@ -29,6 +29,7 @@ export function EmployeeForm({initial,onSave,onCancel}:{initial:Partial<Employee
       <Input label="E-mail" value={f.email} onChange={v=>set("email",v)}/>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Select label="Regio" value={f.regio||""} onChange={v=>set("regio",v||undefined)} options={[{value:"",label:"Geen regio"},...REGIOS.map(r=>({value:r,label:r}))]}/>
       <Input label="Contracturen per week" value={f.contractUren?String(f.contractUren):""} onChange={v=>{const n=Number(String(v).replace(",","."));set("contractUren",Number.isFinite(n)&&n>0?n:undefined);}} placeholder="40"/>
     </div>
     <Input label="Competenties (kommagescheiden)" value={comp} onChange={v=>{setComp(v);set("competenties",v.split(",").map(s=>s.trim()).filter(Boolean));}}/>

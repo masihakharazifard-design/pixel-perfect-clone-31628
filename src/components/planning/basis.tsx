@@ -70,6 +70,8 @@ export interface Employee {
   telefoon:string; email:string; competenties:string[];
   /** Contracturen per week (voor de urenweekstaat), standaard 40 */
   contractUren?:number;
+  /** Regio waarin de medewerker werkt: Noord, Midden, Zuid of West */
+  regio?:string;
 }
 export interface AvailEntry { id:string; employeeId:string; date:string; startTime:string; endTime:string; status:AvailStatus; note?:string; projectId?:string; periodeId?:string; volgorde?:number; teamId?:string; reeksId?:string; isFirstOfDay?:boolean;
   isSeriesException?:boolean; serieType?:"vastevrij"; serieWeekdays?:number[]; serieStartDate?:string; serieEndDate?:string; vasteVrijExceptionIds?:string[]; }

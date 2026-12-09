@@ -8,7 +8,7 @@ import { loadPersonalNotes, savePersonalNote, deletePersonalNote, resetDemoData,
 import { DEMO_MODE } from "@/lib/demo-mode";
 import { addWorkdays } from "@/lib/werkdagen";
 import { useAuth } from "@/components/auth-gate";
-import { Afdeling, Project, Employee, AppSettings, useDC, AFDS, TODAY_STR, fmtDate, plName, getAllAfds, DeptBadge, Btn, Input, Select, ConfirmModal } from "./basis";
+import { Afdeling, Project, Employee, AppSettings, useDC, AFDS, TODAY_STR, fmtDate, plName, getAllAfds, DeptBadge, Btn, Input, Select, ConfirmModal, REGIOS } from "./basis";
 
 // ===== PERSOONLIJKE NOTITIES =====
 // Privé per ingelogde gebruiker: alleen de eigenaar ziet zijn eigen notities.
@@ -96,9 +96,9 @@ export function MedewerkersView({employees,onAdd,onEdit,onDelete,onVacImport,onA
   onVacImport:()=>void;onAlsSchilder?:(id:string)=>void;
 }){
   const dc=useDC();
-  const [search,setSearch]=useState("");const [afdFilter,setAfdFilter]=useState<string>("");
+  const [search,setSearch]=useState("");const [afdFilter,setAfdFilter]=useState<string>("");const [regioFilter,setRegioFilter]=useState("");
   const [del,setDel]=useState<string|null>(null);
-  const filtered=employees.filter(e=>{const q=search.toLowerCase();return(!q||e.naam.toLowerCase().includes(q)||e.functie.toLowerCase().includes(q))&&(!afdFilter||e.afdeling===afdFilter);});
+  const filtered=employees.filter(e=>{const q=search.toLowerCase();return(!q||e.naam.toLowerCase().includes(q)||e.functie.toLowerCase().includes(q))&&(!afdFilter||e.afdeling===afdFilter)&&(!regioFilter||(regioFilter==="-"?!e.regio:e.regio===regioFilter));});
   return <div className="p-4 md:p-6 space-y-4 md:space-y-5">
     <div className="flex items-center justify-between gap-3 flex-wrap">
       <div><h1 className="text-[26px] md:text-[30px] leading-[32px] md:leading-[38px] font-semibold text-[#23272F]">Medewerkers</h1><p className="text-[#5F6673] text-xs md:text-sm">{employees.length} medewerkers</p></div>
@@ -115,6 +115,12 @@ export function MedewerkersView({employees,onAdd,onEdit,onDelete,onVacImport,onA
     <div className="flex gap-2 flex-wrap">
       <div className="relative flex-1 min-w-0"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5F6673]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Zoeken..." className="w-full pl-9 pr-3 py-2 bg-white border border-[rgba(15,23,42,0.1)] rounded-[10px] text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A7B]/40"/></div>
       <Select value={afdFilter} onChange={setAfdFilter} options={AFDS.map(a=>({value:a,label:a}))} className="w-36 md:w-40"/>
+      <select value={regioFilter} onChange={e=>setRegioFilter(e.target.value)} aria-label="Filter op regio"
+        className={`py-2 px-2 text-sm rounded-[10px] border focus:outline-none focus:ring-2 focus:ring-[#1E3A7B]/40 ${regioFilter?"border-[#1E3A7B] font-semibold bg-[#EEF1F5] text-[#23272F]":"border-[rgba(15,23,42,0.1)] bg-white text-[#5F6673]"}`}>
+        <option value="">Alle regio's</option>
+        {REGIOS.map(r=><option key={r} value={r}>{r}</option>)}
+        <option value="-">Geen regio</option>
+      </select>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
       {filtered.map(e=><div key={e.id} className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] p-5 hover:shadow-md transition-all">
@@ -128,7 +134,7 @@ export function MedewerkersView({employees,onAdd,onEdit,onDelete,onVacImport,onA
             <button onClick={()=>setDel(e.id)} className="p-1.5 rounded-[10px] hover:bg-[#F5E1DC] text-[#5F6673] hover:text-[#C2604D]"><Trash2 className="w-3.5 h-3.5"/></button>
           </div>
         </div>
-        <div className="mb-3"><DeptBadge afd={e.afdeling}/></div>
+        <div className="mb-3 flex items-center gap-1.5 flex-wrap"><DeptBadge afd={e.afdeling}/>{e.regio&&<span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#EEF1F5] text-[#1E3A7B]">Regio {e.regio}</span>}</div>
         <div className="space-y-1.5 text-sm">
           <div className="flex items-center gap-2 text-[#5F6673]"><Phone className="w-3.5 h-3.5"/>{e.telefoon||"—"}</div>
           <div className="flex items-center gap-2 text-[#5F6673]"><Mail className="w-3.5 h-3.5"/>{e.email||"—"}</div>
