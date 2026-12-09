@@ -8,7 +8,7 @@ import { loadProjectMeta, saveProjectMeta, EMPTY_META } from "@/lib/store";
 import { useAuth } from "@/components/auth-gate";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { werkKey, type ImportRow } from "@/lib/excel-parse";
-import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, RegioFilter, Select, ConfirmModal } from "./basis";
+import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, RegioFilter, Select, ConfirmModal } from "./basis";
 import { PAGE_SIZE, ExcelImportModal } from "./importeren";
 
 // ===== EMPLOYEE FORM =====
@@ -269,10 +269,12 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
 // ===== PROJECTEN VIEW =====
 // Kolomfilters van de Werken-tabel: vrije tekst voor de tekstkolommen,
 // multi-select voor Status, A/R en Type.
-export type TextFilterKey="werknummer"|"calculatiecode"|"opdrachtgever"|"straat"|"plaatsobject"|"opmerkingen";
-export type MultiFilterKey="status"|"ar"|"type"|"projStatus";
+export type TextFilterKey="werknummer"|"calculatiecode"|"omschrijving"|"opdrachtgever"|"straat"|"plaatsobject"|"opmerkingen";
+export type MultiFilterKey="status"|"ar"|"type"|"projStatus"|"projectleider"|"vestiging";
 export type ColFilters = Record<TextFilterKey,string> & Record<MultiFilterKey,string[]>;
-export const EMPTY_FILTERS:ColFilters={werknummer:"",calculatiecode:"",opdrachtgever:"",straat:"",plaatsobject:"",opmerkingen:"",status:[],ar:[],type:[],projStatus:[]};
+export const EMPTY_FILTERS:ColFilters={werknummer:"",calculatiecode:"",omschrijving:"",opdrachtgever:"",straat:"",plaatsobject:"",opmerkingen:"",status:[],ar:[],type:[],projStatus:[],projectleider:[],vestiging:[]};
+/** Waarde voor werken waarbij het veld leeg is (filterbaar als "(leeg)") */
+export const LEEG="(leeg)";
 /** Type = afdelingsindeling van het werk (Turnkey/Combinatie bij meerdere afdelingen). */
 export function typeLabel(p:Project):string{
   const afds=getAllAfds(p);
@@ -310,13 +312,21 @@ export function ColSelect({value,onChange,options}:{value:string;onChange:(v:str
 }
 /** Multi-select filter met alleen de waarden die in de data voorkomen. */
 export function ColMulti({values,onChange,options}:{values:string[];onChange:(v:string[])=>void;options:string[]}){
+  const [zoek,setZoek]=useState("");
   if(options.length===0)return <p className="text-xs text-[#5F6673] px-1 py-1">Geen waarden</p>;
-  return <div className="max-h-56 overflow-y-auto space-y-1 min-w-40">
-    {values.length>0&&<button onClick={()=>onChange([])} className="text-[11px] text-[#1E3A7B] hover:underline px-1">Selectie wissen</button>}
-    {options.map(o=><label key={o} className="flex items-center gap-2 text-xs text-[#23272F] px-1 py-0.5 cursor-pointer hover:bg-[#F2F4F7] rounded">
+  const q=zoek.trim().toLowerCase();
+  const zichtbaar=q?options.filter(o=>o.toLowerCase().includes(q)):options;
+  return <div className="space-y-1 min-w-48">
+    {options.length>8&&<input autoFocus value={zoek} onChange={e=>setZoek(e.target.value)} placeholder="Zoek…"
+      className="w-full px-2 py-1 text-xs border border-[rgba(15,23,42,0.15)] rounded-md outline-none focus:border-[#1E3A7B]"/>}
+    {values.length>0&&<button onClick={()=>onChange([])} className="text-[11px] text-[#1E3A7B] hover:underline px-1">Selectie wissen ({values.length})</button>}
+    <div className="max-h-56 overflow-y-auto space-y-1">
+    {zichtbaar.length===0&&<p className="text-xs text-[#5F6673] px-1 py-1">Niets gevonden</p>}
+    {zichtbaar.map(o=><label key={o} className="flex items-center gap-2 text-xs text-[#23272F] px-1 py-0.5 cursor-pointer hover:bg-[#F2F4F7] rounded">
       <input type="checkbox" checked={values.includes(o)} onChange={()=>onChange(values.includes(o)?values.filter(v=>v!==o):[...values,o])} className="accent-[#1E3A7B]"/>
       <span className="truncate">{o}</span>
     </label>)}
+    </div>
   </div>;
 }
 
@@ -439,6 +449,11 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
   const statusOptions=useMemo(()=>["O","G","INT"],[]);
   const arOptions=useMemo(()=>["a","R"],[]);
   const typeOptions=useMemo(()=>[...new Set(projects.map(p=>typeLabel(p)).filter(Boolean))].sort(),[projects]);
+  const plVan=(p:Project)=>plName(p,employees)||LEEG;
+  const vestVan=(p:Project)=>vestigingVan(p)||LEEG;
+  const sorteer=(l:Set<string>)=>[...l].sort((a,b)=>a===LEEG?1:b===LEEG?-1:a.localeCompare(b,"nl"));
+  const plOptions=useMemo(()=>sorteer(new Set(projects.map(plVan))),[projects,employees]);
+  const vestigingOptions=useMemo(()=>sorteer(new Set(projects.map(vestVan))),[projects]);
 
   // Zoekbalk: zoekt in alle belangrijke velden tegelijk (alle zoekwoorden moeten voorkomen)
   const [zoek,setZoek]=useState("");
@@ -449,11 +464,14 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
     const woorden=zoek.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return projects.filter(p=>{
       if(woorden.length){
-        const tekst=[p.werknummer,p.projectnaam,p.opdrachtgever,projStraat(p),projPlaatsObj(p),p.plaats,plName(p,employees),p.calculatiecode,p.opmerkingen,p.statusExcel,p.status].filter(Boolean).join(" ").toLowerCase();
+        const tekst=[p.werknummer,p.projectnaam,p.opdrachtgever,projStraat(p),projPlaatsObj(p),p.plaats,plName(p,employees),p.calculatiecode,p.vestiging,p.opmerkingen,p.statusExcel,p.status].filter(Boolean).join(" ").toLowerCase();
         if(!woorden.every(w=>tekst.includes(w)))return false;
       }
       if(filters.werknummer&&!inc(p.werknummer,filters.werknummer))return false;
       if(filters.calculatiecode&&!inc(p.calculatiecode||"",filters.calculatiecode))return false;
+      if(filters.omschrijving&&!inc(p.projectnaam||"",filters.omschrijving))return false;
+      if(filters.projectleider.length&&!filters.projectleider.includes(plVan(p)))return false;
+      if(filters.vestiging.length&&!filters.vestiging.includes(vestVan(p)))return false;
       if(filters.opdrachtgever&&!inc(p.opdrachtgever,filters.opdrachtgever))return false;
       if(filters.straat&&!inc(projStraat(p),filters.straat))return false;
       if(filters.plaatsobject&&!inc(projPlaatsObj(p),filters.plaatsobject))return false;
@@ -512,6 +530,8 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
         <div><label className="text-xs text-[#5F6673] mb-1 block">Werkstatus</label><ColMulti values={filters.projStatus} onChange={setMulti("projStatus")} options={STATS}/></div>
         <div><label className="text-xs text-[#5F6673] mb-1 block">A/R</label><ColMulti values={filters.ar} onChange={setMulti("ar")} options={arOptions}/></div>
         <div><label className="text-xs text-[#5F6673] mb-1 block">Type</label><ColMulti values={filters.type} onChange={setMulti("type")} options={typeOptions}/></div>
+        <div><label className="text-xs text-[#5F6673] mb-1 block">Projectleider</label><ColMulti values={filters.projectleider} onChange={setMulti("projectleider")} options={plOptions}/></div>
+        <div><label className="text-xs text-[#5F6673] mb-1 block">Vestiging</label><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></div>
       </div>
       <ColSearch value={filters.werknummer} onChange={set("werknummer")} placeholder="Zoek werknr..."/>
       <ColSearch value={filters.calculatiecode} onChange={set("calculatiecode")} placeholder="Zoek calculatiecode..."/>
@@ -558,8 +578,9 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
             <ColHeader label="Type" active={filters.type.length>0}><ColMulti values={filters.type} onChange={setMulti("type")} options={typeOptions}/></ColHeader>
             <ColHeader label="Werknr." active={!!filters.werknummer}><ColSearch value={filters.werknummer} onChange={set("werknummer")} placeholder="Zoek werknr..."/></ColHeader>
             <ColHeader label="Calculatie.Code" active={!!filters.calculatiecode}><ColSearch value={filters.calculatiecode} onChange={set("calculatiecode")} placeholder="Zoek calculatiecode..."/></ColHeader>
-            <ColHeader label="Projectl." active={false}><span className="text-xs text-[#5F6673]">Geen filter</span></ColHeader>
-            <ColHeader label="Vestiging.Omschrijving" active={false}><span className="text-xs text-[#5F6673]">Geen filter</span></ColHeader>
+            <ColHeader label="Projectl." active={filters.projectleider.length>0}><ColMulti values={filters.projectleider} onChange={setMulti("projectleider")} options={plOptions}/></ColHeader>
+            <ColHeader label="Vestiging" active={filters.vestiging.length>0}><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></ColHeader>
+            <ColHeader label="Omschrijving" active={!!filters.omschrijving}><ColSearch value={filters.omschrijving} onChange={set("omschrijving")} placeholder="Zoek omschrijving..."/></ColHeader>
             <ColHeader label="Naam opdrachtgever" active={!!filters.opdrachtgever}><ColSearch value={filters.opdrachtgever} onChange={set("opdrachtgever")} placeholder="Zoek opdrachtgever..."/></ColHeader>
             <ColHeader label="Straat object" active={!!filters.straat}><ColSearch value={filters.straat} onChange={set("straat")} placeholder="Zoek straat..."/></ColHeader>
             <ColHeader label="Plaats object" active={!!filters.plaatsobject}><ColSearch value={filters.plaatsobject} onChange={set("plaatsobject")} placeholder="Zoek plaats..."/></ColHeader>
@@ -585,6 +606,7 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
               </td>
               <td className="px-3 py-3 text-[#5F6673]">{p.calculatiecode||"-"}</td>
               <td className="px-3 py-3 text-[#5F6673]">{plName(p,employees)||"-"}</td>
+              <td className="px-3 py-3 text-[#5F6673]">{vestigingVan(p)||"-"}</td>
               <td className="px-3 py-3 text-[#23272F] max-w-56 truncate" title={p.projectnaam}>{p.projectnaam||"-"}</td>
               <td className="px-3 py-3 text-[#23272F]">{p.opdrachtgever||"-"}</td>
               <td className="px-3 py-3 text-[#5F6673]">{projStraat(p)||"-"}</td>
