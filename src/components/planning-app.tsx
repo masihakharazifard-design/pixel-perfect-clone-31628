@@ -593,34 +593,34 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
     // Nieuwe werken toevoegen. Bestaande werken (match op Werknr.) blijven staan; alleen de
     // velden die uit Excel komen (status, vestiging, A/R, calculatiecode) worden bijgewerkt,
     // zodat bijv. een werk dat in Excel op "O" is gezet ook bij Openstaande werken verschijnt.
-    let next=[...projects];
+    const next=[...projects];
     const bekendeNrs=new Set<string>();
-    next.forEach(p=>{const nr=werkKey(p.werknummer);if(nr)bekendeNrs.add(nr);});
-    const changed:Project[]=[];
+    const posPerNr=new Map<string,number[]>();
+    next.forEach((p,i)=>{const nr=werkKey(p.werknummer);if(nr){bekendeNrs.add(nr);posPerNr.set(nr,[...(posPerNr.get(nr)||[]),i]);}});
+    const changedMap=new Map<string,Project>();
     let nieuw=0,overgeslagen=0,bijgewerkt=0;
     rows.forEach(r=>{
       const nr=werkKey(r.werknummer);
       if(nr&&bekendeNrs.has(nr)){
         const excel:Partial<Project>={statusExcel:r.statusRaw||"",vestiging:r.vestiging||"",ar:r.ar||"",calculatiecode:r.calculatiecode||""};
         let raak=false;
-        next=next.map(p=>{
-          if(werkKey(p.werknummer)!==nr)return p;
-          const upd={...p};
-          (Object.keys(excel) as (keyof Project)[]).forEach(k=>{const v=excel[k];if(v!==""&&v!==p[k]){(upd as Record<string,unknown>)[k]=v;raak=true;}});
-          if(raak&&!changed.some(c=>c.id===upd.id))changed.push(upd);
-          return raak?upd:p;
+        (posPerNr.get(nr)||[]).forEach(i=>{
+          const p=next[i];const upd={...p};let deze=false;
+          (Object.keys(excel) as (keyof Project)[]).forEach(k=>{const v=excel[k];if(v!==""&&v!==p[k]){(upd as Record<string,unknown>)[k]=v;deze=true;}});
+          if(deze){next[i]=upd;changedMap.set(upd.id,upd);raak=true;}
         });
         if(raak)bijgewerkt++;else overgeslagen++;
         return;
       }
       const created=createProjectFromImportRow(r);
-      next.push(created);changed.push(created);nieuw++;
+      next.push(created);changedMap.set(created.id,created);nieuw++;
       if(nr)bekendeNrs.add(nr);
     });
 
     // Atomair: eerst opslaan, pas na bevestiging de centrale state bijwerken
     try{
-      await upsertRows("projects",changed);
+      const changed=[...changedMap.values()];
+      for(let i=0;i<changed.length;i+=500)await upsertRows("projects",changed.slice(i,i+500));
     }catch(e){
       fail("Import kon niet worden opgeslagen:",e);
       return;

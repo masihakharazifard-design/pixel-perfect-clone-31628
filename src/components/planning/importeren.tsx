@@ -61,7 +61,8 @@ export function ExcelImportModal({projects,employees,onImport,onClose}:{
         if(msg.type==="progress"){setProgress(msg.pct);return;}
         if(msg.type==="error"){setParseError(msg.message);finish();return;}
         if(msg.type!=="projects")return;
-        rowsRef.current=msg.nieuw; // bestaande werknummers worden overgeslagen
+        // Nieuwe werken worden aangemaakt; bestaande werken krijgen status, vestiging, A/R en calculatiecode uit Excel
+        rowsRef.current=[...msg.nieuw,...msg.bestaand];
         setWarning(msg.warning);
         setPreview({
           total:msg.total,duplicaten:msg.duplicaten,
@@ -152,7 +153,7 @@ export function ExcelImportModal({projects,employees,onImport,onClose}:{
           </div>
           <div className="bg-[#FEF3DC] rounded-md p-3 text-center">
             <p className="text-xl font-bold text-[#8A5300]">{preview.bestaandCount}</p>
-            <p className="text-[10px] text-[#9A6100] font-medium">Wordt overgeslagen (bestaat al)</p>
+            <p className="text-[10px] text-[#9A6100] font-medium">Bestaat al (status/vestiging bijgewerkt)</p>
           </div>
           <div className="bg-[#FDE4E0] rounded-md p-3 text-center">
             <p className="text-xl font-bold text-[#A42A1E]">{preview.ongeldigCount}</p>
@@ -177,7 +178,7 @@ export function ExcelImportModal({projects,employees,onImport,onClose}:{
           </div>
         </div>}
         {preview.bestaandCount>0&&<div>
-          <p className="text-xs font-semibold text-[#5F6673] mb-2">Wordt overgeslagen (bestaat al) ({preview.bestaandCount})</p>
+          <p className="text-xs font-semibold text-[#5F6673] mb-2">Bestaat al: status en vestiging worden bijgewerkt ({preview.bestaandCount})</p>
           <div className="max-h-28 overflow-y-auto space-y-1">
             {preview.bestaandSample.map((r,i)=><div key={i} className="flex items-center gap-2 p-2 bg-[#FEF3DC] rounded-[10px] text-xs">
               <span className="tabular-nums text-[#8A5300] flex-shrink-0">{r.werknummer}</span>
@@ -198,9 +199,9 @@ export function ExcelImportModal({projects,employees,onImport,onClose}:{
         </div>}
         <div className="flex gap-2 justify-between pt-2 border-t border-[rgba(15,23,42,0.08)]">
           <Btn variant="secondary" onClick={()=>{setStep("upload");setPreview(null);setParseError("");rowsRef.current=[];}} disabled={importing}>Terug</Btn>
-          <Btn onClick={handleImport} disabled={importing||preview.nieuwCount===0}>
+          <Btn onClick={handleImport} disabled={importing||preview.nieuwCount+preview.bestaandCount===0}>
             <Download className="w-4 h-4"/>
-            {importing?"Bezig met importeren…":`${preview.nieuwCount} werk${preview.nieuwCount!==1?"en":""} importeren`}
+            {importing?"Bezig met importeren…":preview.nieuwCount?`${preview.nieuwCount} werk${preview.nieuwCount!==1?"en":""} importeren${preview.bestaandCount?` en ${preview.bestaandCount} bijwerken`:""}`:`${preview.bestaandCount} bestaande werk${preview.bestaandCount!==1?"en":""} bijwerken`}
           </Btn>
         </div>
       </>}

@@ -74,11 +74,11 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
     <div className="px-4 py-3 border-b border-[rgba(15,23,42,0.06)] flex items-center justify-between gap-3 flex-wrap">
       <h2 className="font-bold text-[#23272F] text-sm">Openstaande werken</h2>
       <div className="flex items-center gap-3 flex-wrap">
-        {vestigingOpties.length > 0 && <select value={vestiging} onChange={e => setVestiging(e.target.value)} aria-label="Filter op vestiging" title="Filter op vestiging"
+        <select value={vestiging} onChange={e => setVestiging(e.target.value)} aria-label="Filter op vestiging" title="Filter op vestiging"
           className={`py-1.5 px-2 text-xs rounded-[10px] border focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${vestiging ? "border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]" : "border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
-          <option value="">Alle vestigingen</option>
+          <option value="">{vestigingOpties.length ? "Alle vestigingen" : "Alle vestigingen (nog geen vestigingen bekend)"}</option>
           {vestigingOpties.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>}
+        </select>
         <input value={zoek} onChange={e => setZoek(e.target.value)} placeholder="Zoek werk…"
           className="py-1.5 px-2.5 text-xs border border-[rgba(15,23,42,0.12)] rounded-[10px] text-[#23272F] bg-white focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50"/>
         <span className="text-xs text-[#5F6673]">{countLabel}</span>
