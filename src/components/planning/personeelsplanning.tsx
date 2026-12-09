@@ -36,7 +36,7 @@ export function MultiEmployeePicker({employees,values,onChange}:{employees:Emplo
   const toggle=(id:string)=>onChange(selected.has(id)?values.filter(x=>x!==id):[...values,id]);
   return <div className="space-y-2 sm:col-span-2">
     <Input label="Medewerkers" value={q} onChange={setQ} placeholder="Zoek één of meer medewerkers..."/>
-    <p className="text-xs text-[#5F6673]">{values.length===0?"Nog niemand gekozen":`${values.length} medewerker${values.length===1?"":"s"} gekozen`}</p>
+    <p className="text-xs text-[#5F6673]">{values.length===0?"Nog niemand gekozen":<>Gekozen: <b className="text-[#23272F]">{values.map(id=>employees.find(e=>e.id===id)?.naam).filter(Boolean).join(", ")}</b></>}</p>
     <div className="max-h-52 overflow-y-auto border border-[rgba(15,23,42,0.1)] rounded-[10px] divide-y divide-[rgba(15,23,42,0.06)]">
       {list.map(e=>{const isSelected=selected.has(e.id);return <button type="button" key={e.id} onClick={()=>toggle(e.id)}
         className={`w-full flex items-center gap-2 text-left px-3 py-2 text-xs hover:bg-[#F3F5F8] ${isSelected?"bg-[#EEF1F5] font-semibold":""}`}>
@@ -81,10 +81,13 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
   // Zoeken via de vooraf opgebouwde zoekindex, met harde limiet: nooit de volledige lijst mappen.
   // Zonder zoekterm: de openstaande werken (status O) als keuzelijst, met zoekterm: zoekresultaten.
   const openLijst=useMemo(()=>{
+    // Alleen werken met status O die nog nergens zijn ingepland (zelfde lijst als "Nog in te plannen")
+    const gepland=new Set<string>();
+    availability.forEach(a=>{if(a.projectId&&a.status==="Ingepland")gepland.add(a.projectId);});
     const out:Project[]=[];
     for(const id of projectIndex.getOrder()){
       const p=getIndexedProject(id);
-      if(p&&String(p.statusExcel||"").trim().toUpperCase()==="O")out.push(p);
+      if(p&&String(p.statusExcel||"").trim().toUpperCase()==="O"&&!gepland.has(p.id))out.push(p);
       if(out.length>=200)break;
     }
     return out.sort((a,b)=>String(a.werknummer).localeCompare(String(b.werknummer),"nl",{numeric:true}));
@@ -162,7 +165,7 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
       </div>
       {!timeOk&&<p className="text-xs text-[#B3301F]">De eindtijd moet na de begintijd liggen.</p>}
       {!inRange&&<p className="text-xs text-[#B3301F]">Kies een periode binnen de looptijd van het werk{minDate?` (${fmtDate(minDate)}`:" ("}{maxDate?` t/m ${fmtDate(maxDate)})`:")"}.</p>}
-      {multi&&days.length>1&&<p className="text-xs text-[#5F6673]">{chosenEmployeeIds.length===1?"Deze medewerker wordt":`${chosenEmployeeIds.length} medewerkers worden`} op {days.length} dagen ({fmtDate(days[0])} t/m {fmtDate(days[days.length-1])}) op hetzelfde werk ingepland{!inclWeekend&&weekendInRange?" — zaterdag en zondag worden overgeslagen":""}.</p>}
+      {multi&&days.length>1&&<p className="text-xs text-[#5F6673]">Periode: {days.length} dagen ({fmtDate(days[0])} t/m {fmtDate(days[days.length-1])}){chosenEmployeeIds.length>1?` voor ${chosenEmployeeIds.length} medewerkers`:""}{!inclWeekend&&weekendInRange?" — zaterdag en zondag worden overgeslagen":""}.</p>}
       {multi&&weekendInRange&&<label className="flex items-center gap-2 text-xs text-[#23272F]">
         <input type="checkbox" checked={inclWeekend} onChange={ev=>setInclWeekend(ev.target.checked)}/>
         Ook op zaterdag en zondag inplannen
@@ -183,7 +186,7 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
       </div>}
       {!sel?<div>
         <Input label="Werk zoeken" value={q} onChange={setQ} placeholder="Typ werknummer, werknaam of opdrachtgever..."/>
-        <p className="mt-1 text-[11px] text-[#5F6673]">{q.trim()?`${results.length}${results.length>=50?"+":""} gevonden`:"Openstaande werken — typ om in alle werken te zoeken"}</p>
+        <p className="mt-1 text-[11px] text-[#5F6673]">{q.trim()?`${results.length}${results.length>=50?"+":""} gevonden`:"Nog in te plannen (status O) — typ om in alle werken te zoeken"}</p>
         <div className="mt-1 border border-[rgba(15,23,42,0.1)] rounded-md divide-y divide-[rgba(15,23,42,0.06)] max-h-64 overflow-y-auto" role="listbox" aria-label="Werken">
           {results.length===0&&<p className="p-3 text-xs text-[#5F6673]">{q.trim()?"Geen werken gevonden.":"Geen openstaande werken. Typ om een werk te zoeken."}</p>}
           {results.map(p=><button key={p.id} type="button" onClick={()=>setSel(p)} className="w-full text-left p-3 hover:bg-[#F8F9FB]">
@@ -210,6 +213,7 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
       {sel&&dupCount>0&&<p className="text-xs text-[#5F6673] rounded-[10px] bg-[#F2F4F7] px-3 py-2">
         {nietDubbel.length===0?"Deze medewerker(s) staan op alle gekozen dagen al op dit werk ingepland.":`${dupCount} dag${dupCount===1?"":"en"} staan al op dit werk ingepland en worden overgeslagen.`}
       </p>}
+      {sel&&vrijCount>0&&newPairs.length>0&&<p className="text-xs text-[#7A4A00] rounded-[10px] bg-[#FEF3DC] px-3 py-2">{vrijCount} dag{vrijCount===1?"":"en"} overgeslagen omdat de medewerker dan vrij, ziek of op vakantie is. Er {newPairs.length===1?"wordt 1 dag":`worden ${newPairs.length} dagen`} ingepland.</p>}
       {sel&&vrijCount>0&&newPairs.length===0&&<p className="text-xs text-[#5F6673] rounded-[10px] bg-[#F2F4F7] px-3 py-2">Op de gekozen dagen is de medewerker vrij of afwezig; er valt niets in te plannen.</p>}
       {blockers.length>0&&<div className="rounded-md border border-[#F6C7BF] bg-[#FDE4E0] p-3 space-y-1">
         <p className="text-xs font-bold text-[#A42A1E] flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5"/>Conflict — inplannen is niet mogelijk</p>
