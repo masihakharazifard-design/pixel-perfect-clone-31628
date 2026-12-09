@@ -557,6 +557,8 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
   };
 
   const handleImport=async(rows:ImportRow[])=>{
+    // Elke import krijgt een eigen stempel. Openstaande werken toont alleen werken uit de nieuwste lijst.
+    const importId=new Date().toISOString();
     const createProjectFromImportRow=(r:ImportRow):Project=>{
       // Calculator (kolom "Projectl."): exacte celtekst, altijd als platte tekst opslaan
       const pl=r.projectleider;
@@ -577,6 +579,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
         opmerkingen:r.opmerkingen||"",
         ar:r.ar||"",
         statusExcel:r.statusRaw||"",
+        laatsteImport:importId,
         afdeling:primaryAfd,afdelingen,
         projectleider:pl,
         // Geen datums uit Excel: het werk verschijnt pas in Agenda/Personeelsplanning
@@ -607,7 +610,9 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
         (posPerNr.get(nr)||[]).forEach(i=>{
           const p=next[i];const upd={...p};let deze=false;
           (Object.keys(excel) as (keyof Project)[]).forEach(k=>{const v=excel[k];if(v!==""&&v!==p[k]){(upd as Record<string,unknown>)[k]=v;deze=true;}});
-          if(deze){next[i]=upd;changedMap.set(upd.id,upd);raak=true;}
+          if(deze)raak=true;
+          upd.laatsteImport=importId;
+          next[i]=upd;changedMap.set(upd.id,upd);
         });
         if(raak)bijgewerkt++;else overgeslagen++;
         return;
@@ -627,6 +632,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
     }
     setProjects(next);
     setDbError("");
+    handleSaveSettings({...settings,laatsteImport:importId});
     toast.success(`Excel-import voltooid — ${nieuw} nieuwe werken toegevoegd${bijgewerkt?`, ${bijgewerkt} bestaande bijgewerkt (status/vestiging)`:""}${overgeslagen?`, ${overgeslagen} ongewijzigd`:""}.`);
 
   };
@@ -705,7 +711,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
           extra={ongedaan&&<button onClick={()=>void ongedaan.herstel()} title={`Ongedaan maken: ${ongedaan.label}`} className="px-2.5 py-1.5 text-sm rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white text-[#1E3A7B] font-medium hover:bg-[#EEF1F5] flex items-center gap-1 shrink-0"><Undo2 className="w-4 h-4"/><span className="hidden md:inline">Ongedaan maken</span></button>}/>
         {dbError&&<div className="bg-[#FDE4E0] text-[#A42A1E] text-sm px-4 py-2 border-b border-[#F6C7BF]">Opslaan mislukt: {dbError}</div>}
         <div className={`flex-1 min-h-0 ${nav==="agenda"?"overflow-hidden flex flex-col":"overflow-auto"}`}>
-          {nav==="dashboard"&&<Dashboard projects={viewProjects} employees={employees} availability={avail} onNav={setNav} onOpenProject={openDetailProject} onShowActive={showActiveWerken}/>}
+          {nav==="dashboard"&&<Dashboard projects={viewProjects} employees={employees} availability={avail} onNav={setNav} onOpenProject={openDetailProject} onShowActive={showActiveWerken} laatsteImport={settings.laatsteImport}/>}
           {nav==="projecten"&&<ProjectenView key={werkenPreset.join("|")||"alle"} initialProjStatus={werkenPreset} projects={viewProjects} employees={employees} onAdd={openNewProject} onEdit={openEditProject} onDelete={deleteProject} onOpen={openDetailProject} onImport={handleImport} onStatusChange={changeProjectStatus} dubbelAantal={dubbeleGroepen.reduce((n,g)=>n+g.length-1,0)} onDubbeleOpruimen={()=>dubbeleOpruimen()}/>}
           {nav==="agenda"&&<AgendaView projects={viewProjects} employees={employees} availability={avail} updateProject={updateProject} onOpenProject={openDetailProject} onCreateProject={openNewProject} onSaveManyPlanning={savePlanningMany}/>}
           {nav==="personeelsplanning"&&<PersoneelsplanningView employees={employees} availability={avail} settings={settings} onSaveSettings={handleSaveSettings} onSavePlanning={savePlanning} onSaveManyPlanning={savePlanningMany} onResizePlanning={savePlanningResize} onDeletePlanning={deletePlanning} onSaveAbsence={saveAbsence} onDeleteAbsence={deleteAbsence} onOpenProject={openDetailProject} onVacImport={()=>setShowVacImport(true)}/>}

@@ -1166,22 +1166,26 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   };
   const aantalIngeplandRef=useRef(aantalIngepland);
   aantalIngeplandRef.current=aantalIngepland;
+  // Nog in te plannen = status "O" in de nieuwst ingelezen Excel-lijst. Werken die niet (meer) in
+  // die lijst staan, vallen weg. Is er nog nooit met stempel geïmporteerd, dan telt elk O-werk.
+  const laatsteImport=settings.laatsteImport||"";
+  const isOpenWerk=(p:Project)=>String(p.statusExcel||"").trim().toUpperCase()==="O"&&(!laatsteImport||p.laatsteImport===laatsteImport);
   const openProjectsProvider=useMemo<OpenProjectsProvider<Project>>(()=>createIndexOpenProjectsProvider<Project>({
     index:projectIndex,
     // Elk werk met Excel-status "O" staat in de lijst, ook als er al medewerkers op staan
     // (het label toont of het niet, gedeeltelijk of volledig ingepland is).
-    isHidden:p=>String((p as Project).statusExcel||"").trim().toUpperCase()!=="O",
+    isHidden:p=>!isOpenWerk(p as Project),
     getAfdelingen:p=>getAllAfds(p as Project),
     getVestiging:p=>vestigingVan(p as Project),
-  }),[]);
+  }),[laatsteImport]);
   const openVestigingen=useMemo(()=>{
     const s=new Set<string>();
     projectIndex.getOrder().forEach(id=>{
       const p=getIndexedProject(id);
-      if(p&&String(p.statusExcel||"").trim().toUpperCase()==="O"){const v=vestigingVan(p);if(v)s.add(v);}
+      if(p&&isOpenWerk(p)){const v=vestigingVan(p);if(v)s.add(v);}
     });
     return [...s].sort((a,b)=>a.localeCompare(b,"nl"));
-  },[projVersion]);
+  },[projVersion,laatsteImport]);
   // Verandert alleen na een echte planningwijziging (nieuwe availability-referentie).
   const planningVersionRef=useRef(0);
   const planningVersion=useMemo(()=>++planningVersionRef.current,[avIdx,ingeplandPerWerk]);

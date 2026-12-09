@@ -122,9 +122,11 @@ export function MobileTopBar({onOpenMenu,nav}:{onOpenMenu:()=>void;nav:Nav}){
 }
 
 // ===== DASHBOARD =====
-export function Dashboard({projects,employees,availability,onNav,onOpenProject,onShowActive}:{
+export function Dashboard({projects,employees,availability,onNav,onOpenProject,onShowActive,laatsteImport=""}:{
   projects:Project[];employees:Employee[];availability:AvailEntry[];
   onNav:(n:Nav)=>void;onOpenProject:(p:Project)=>void;onShowActive:()=>void;
+  /** Nieuwste Excel-import: alleen werken uit die lijst tellen als nog in te plannen */
+  laatsteImport?:string;
 }){
   const dc=useDC();
   const now=new Date();
@@ -146,11 +148,11 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
       if(k)gepland.add(k);
     });
     return projects
-      .filter(p=>String(p.statusExcel||"").trim().toUpperCase()==="O")
+      .filter(p=>String(p.statusExcel||"").trim().toUpperCase()==="O"&&(!laatsteImport||p.laatsteImport===laatsteImport))
       .filter(p=>{const k=werkKey(p.werknummer);return !gepland.has("id:"+p.id)&&!(k&&gepland.has(k));})
       .map(p=>({p,deadline:validDate(p.afloopdatum)?datePart(p.afloopdatum):validDate(p.startdatum)?datePart(p.startdatum):""}))
       .sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999")||String(a.p.werknummer).localeCompare(String(b.p.werknummer)));
-  },[projects,availability]);
+  },[projects,availability,laatsteImport]);
   const dagenTot=(ds:string)=>Math.round((new Date(ds+"T12:00").getTime()-new Date(TODAY_STR+"T12:00").getTime())/86400000);
   const magFactureren=useAuth().rechten.facturatie;
   const stats=[

@@ -36,6 +36,8 @@ export interface Project {
   startdatum:string; afloopdatum:string;
   /** Extra kolommen uit het Excel-importbestand */
   calculatiecode?:string; vestiging?:string; straatObject?:string; plaatsObject?:string; opmerkingen?:string; ar?:string; statusExcel?:string;
+  /** Tijdstip van de laatste Excel-import waarin dit werk voorkwam */
+  laatsteImport?:string;
   medewerkers:string[]; status:ProjectStatus; notities:string;
   uurprijs:number; uren:number; region?:string; benodigdeMedewerkers?:number; teamKleur?:string;
   /** Eigen aanpassingen aan het werkplan (werkbon schilder), bovenop wat de app zelf invult */
@@ -108,6 +110,8 @@ export interface AppSettings {
   werkbonMail?:"uit"|"vragen"|"automatisch";
   /** Werkbon alleen voor medewerkers van Schilderwerk (standaard aan) */
   werkbonAlleenSchilders?:boolean;
+  /** Tijdstip van de nieuwste Excel-import: alleen werken uit die lijst staan bij Openstaande werken */
+  laatsteImport?:string;
 }
 
 // Centrale sortering van medewerkers volgens de handmatig gekozen planningvolgorde.
