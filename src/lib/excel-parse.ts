@@ -89,7 +89,9 @@ export function matchProjectHeaders(headerRow: unknown[]): {
   const index = {} as Record<ProjectColumnKey, number>;
   const missing: string[] = [];
   PROJECT_COLUMNS.forEach((col) => {
-    const i = norm.findIndex((h) => !!h && col.match(h));
+    // Kolom "S" (met O/G/INT) gaat altijd vóór een kolom "Status"
+    const exact = col.key === "status" ? norm.indexOf("s") : -1;
+    const i = exact >= 0 ? exact : norm.findIndex((h) => !!h && col.match(h));
     index[col.key] = i;
     if (i === -1) missing.push(col.label);
   });
