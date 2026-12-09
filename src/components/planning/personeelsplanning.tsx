@@ -774,6 +774,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   };
   // Cel aanklikken: normaal inplannen, met Shift een periode selecteren
   const cellClick=(empId:string,ds:string,ev:React.MouseEvent)=>{
+    if(kopie&&!ev.shiftKey&&!rangeStart){void dropOnCell(empId,ds,kopie);return;}
     if(ev.shiftKey||rangeStart){
       if(rangeStart&&rangeStart.empId===empId){
         const [a,b]=[rangeStart.date,ds].sort();
@@ -972,8 +973,16 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   };
 
 
-  const dropOnCell=async(empId:string,dsDoel:string)=>{
-    const block=dragBlock;const pid=dragProject;
+  // ===== Kopiëren en plakken =====
+  const [kopie,setKopie]=useState<{projectId:string;startTime:string;endTime:string;label:string}|null>(null);
+  useEffect(()=>{if(!kopie)return;const k=(e:KeyboardEvent)=>{if(e.key==="Escape")setKopie(null);};window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k);},[kopie]);
+  const kopieer=(b:AvailEntry)=>{
+    const p=b.projectId?getIndexedProject(b.projectId):null;if(!p||!b.projectId)return;
+    setKopie({projectId:b.projectId,startTime:b.startTime,endTime:b.endTime,label:`${p.werknummer} – ${p.projectnaam}`});
+    toast.success("Gekopieerd. Klik op een cel om te plakken (Esc = stoppen).");
+  };
+  const dropOnCell=async(empId:string,dsDoel:string,plak?:{projectId:string;startTime:string;endTime:string})=>{
+    const block=plak?null:dragBlock;const pid=plak?plak.projectId:dragProject;
     setDragProject(null);setDragBlock(null);
     // Losgelaten op zaterdag/zondag (of een feestdag): naar de eerstvolgende werkdag.
     // In het weekend inplannen kan alleen bewust via het inplanvenster (vinkje weekend).
@@ -1014,9 +1023,9 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     const p=visProj(pid);if(!p||!visEmpIds.has(empId)){toast.error(FILTER_MSG);return;}
     if(alOpWerk(p.id)){toast.info(`${naam(empId)} staat op ${fmtDate(ds)} al op dit werk.`);return;}
     // Werkdag van de afdeling (Stoffering/Schilderwerk 07:00, Zonwering 08:00) tot 17:00
-    const st=defaultStartFor(p);const et=WORKDAY_END;
+    const st=plak?.startTime||defaultStartFor(p);const et=plak?.endTime||WORKDAY_END;
     if(isGeblokkeerd(availability,empId,ds,st,et)){toast.error(`${naam(empId)} is op ${fmtDate(ds)} niet beschikbaar (vrij, ziek of vakantie).`);return;}
-    if(await tryCommit([{id:"plan-"+nid(),employeeId:empId,date:ds,startTime:st,endTime:et,status:"Ingepland",note:`${p.werknummer} – ${p.projectnaam}`,projectId:p.id}],[],true))weekendMelding();
+    if(await tryCommit([{id:"plan-"+nid(),employeeId:empId,date:ds,startTime:st,endTime:et,status:"Ingepland",note:`${p.werknummer} – ${p.projectnaam}`,projectId:p.id}],[],true)){weekendMelding();if(plak)toast.success(`Geplakt bij ${naam(empId)} op ${fmtDate(ds)}.`);}
   };
 
   // Planning verwijderen: de dag hernummeren en zo nodig het volgende project promoveren
@@ -1236,8 +1245,18 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     getAfdelingen:p=>getAllAfds(p as Project),
     // De vestiging is de regio: filteren op Noord, Midden, Zuid of West
     getVestiging:p=>regioVan(p as Project),
-  }),[laatsteImport]);
+    getProjectleider:p=>projectleiderKey(p as Project,employees),
+  }),[laatsteImport,employees]);
   const openRegios=useMemo(()=>regioOpties(),[]);
+  const openAfds=useMemo(()=>AFDS.map(a=>({value:a,label:a})),[]);
+  // Projectleiders van de werken met status O (één naam per projectleider)
+  const openPls=useMemo(()=>{
+    const m=new Map<string,string>();
+    for(const id of projectIndex.getOrder()){const p=projectIndex.getProjectById(id) as Project|undefined;
+      if(!p||!isOpenWerk(p))continue;const k=projectleiderKey(p,employees);if(k&&!m.has(k))m.set(k,plName(p,employees));}
+    return [...m].map(([value,label])=>({value,label})).sort((a,b)=>a.label.localeCompare(b.label,"nl"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[projVersion,laatsteImport,employees]);
   // Verandert alleen na een echte planningwijziging (nieuwe availability-referentie).
   const planningVersionRef=useRef(0);
   const planningVersion=useMemo(()=>++planningVersionRef.current,[avIdx,ingeplandPerWerk]);
@@ -1424,7 +1443,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
 
                   <button draggable onDragStart={ev=>{ev.stopPropagation();setDragBlock(row);}} onDragEnd={()=>setDragBlock(null)}
                   onContextMenu={ev=>openCellMenu(ev,e.id,ds,row)}
-                  onClick={ev=>{ev.stopPropagation();onOpenProject(proj);}} className={`mm-planblok text-white px-1 text-[10px] font-medium hover:opacity-80 transition-opacity w-full text-left cursor-grab active:cursor-grabbing ${dragBlock?.id===row.id?"opacity-50":""}`} style={{...blockStyle(row,proj),borderTopLeftRadius:seg.prev?0:4,borderBottomLeftRadius:seg.prev?0:4,borderTopRightRadius:seg.next?0:4,borderBottomRightRadius:seg.next?0:4}} title={blockTitle(row,proj)}>
+                  onClick={ev=>{ev.stopPropagation();if(kopie){void dropOnCell(e.id,ds,kopie);return;}onOpenProject(proj);}} className={`mm-planblok text-white px-1 text-[10px] font-medium hover:opacity-80 transition-opacity w-full text-left cursor-grab active:cursor-grabbing ${dragBlock?.id===row.id?"opacity-50":""}`} style={{...blockStyle(row,proj),borderTopLeftRadius:seg.prev?0:4,borderBottomLeftRadius:seg.prev?0:4,borderTopRightRadius:seg.next?0:4,borderBottomRightRadius:seg.next?0:4}} title={blockTitle(row,proj)}>
                     {row.isFirstOfDay&&!seg.prev&&<Star className="w-2.5 h-2.5 flex-shrink-0 mb-0.5" fill="currentColor"/>}
                     <span className="min-w-0" style={TWO_LINES}>{seg.prev?"\u00A0":(proj.projectnaam||proj.werknummer||"")}</span>
                   </button>
@@ -1488,7 +1507,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
 
     {/* ===== Openstaande werken ===== */}
     <OpenProjectsPanel<Project> openProjectsProvider={openProjectsProvider} afdelingenKey={openAfdKey}
-      projectVersion={projVersion} planningVersion={planningVersion} getRowData={openRowData} vestigingOpties={openRegios}
+      projectVersion={projVersion} planningVersion={planningVersion} getRowData={openRowData} vestigingOpties={openRegios} afdelingOpties={openAfds} plOpties={openPls}
       onOpen={onOpenProject} onPlan={p=>setProjMenu(p)}
       onDragStartProject={id=>setDragProject(id)} onDragEndProject={()=>setDragProject(null)}/>
 
@@ -1586,6 +1605,10 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       onClose={()=>setAbsModal(null)}/>}
     {showColors&&<ColorManagerModal settings={settings} teams={teams.map(t=>({key:t.key,label:t.label}))} projectleiders={plSchilder}
       onSave={s=>onSaveSettings(s)} onClose={()=>setShowColors(false)}/>}
+    {kopie&&!rangeStart&&<div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-[#1E3A7B] text-white text-xs px-4 py-2 rounded-full shadow-lg flex items-center gap-3 max-w-[90vw]">
+      <span className="truncate">Gekopieerd: {kopie.label} · klik op een cel om te plakken</span>
+      <button className="underline flex-shrink-0" onClick={()=>setKopie(null)}>Klaar</button>
+    </div>}
     {rangeStart&&<div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-[#1E3A7B] text-white text-xs px-4 py-2 rounded-full shadow-lg flex items-center gap-3">
       Kies de einddag voor de afwezigheid
       <button className="underline" onClick={()=>setRangeStart(null)}>Annuleren</button>
@@ -1604,9 +1627,11 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
           <button className="w-full text-left px-3 py-1.5 hover:bg-[#F2F4F7] text-[#23272F]" onClick={()=>{const b=cellMenu.block!;setCellMenu(null);if(b.projectId)openEditPlan(b);else clickAbsence(b);}}>Bewerken…</button>
           {isSeriesVrij(cellMenu.block)&&<button className="w-full text-left px-3 py-1.5 hover:bg-[#F2F4F7] text-[#23272F]" onClick={()=>{const b=cellMenu.block!;setCellMenu(null);editSeries(b.periodeId!);}}>Vaste vrije reeks wijzigen…</button>}
           <button className="w-full text-left px-3 py-1.5 hover:bg-[#F2F4F7] text-[#23272F]" onClick={()=>{const b=cellMenu.block!;setCellMenu(null);setPeriodModal(b);}}>Periode aanpassen…</button>
+          {cellMenu.block.projectId&&<button className="w-full text-left px-3 py-1.5 hover:bg-[#F2F4F7] text-[#23272F]" onClick={()=>{const b=cellMenu.block!;setCellMenu(null);kopieer(b);}}>Kopiëren</button>}
           <button className="w-full text-left px-3 py-1.5 hover:bg-[#F2F4F7] text-[#B3301F]" onClick={async()=>{const b=cellMenu.block!;setCellMenu(null);if(b.projectId)await deletePlanRow(b);else if(b.periodeId)await onDeleteAbsence(b.periodeId);else await onDeletePlanning(b.id);}}>Verwijderen</button>
           <div className="my-1 border-t border-[rgba(15,23,42,0.08)]"/>
         </>}
+        {kopie&&<button className="w-full text-left px-3 py-1.5 hover:bg-[#F2F4F7] text-[#1E3A7B] font-semibold truncate max-w-64" onClick={async()=>{const c=cellMenu;setCellMenu(null);await dropOnCell(c.empId,c.date,kopie);}}>Plakken: {kopie.label}</button>}
         <button className="w-full text-left px-3 py-1.5 hover:bg-[#F2F4F7] text-[#23272F]" onClick={()=>{
           const c=cellMenu;setCellMenu(null);
           const vrij=availability.find(a=>a.employeeId===c.empId&&a.date===c.date&&isSeriesVrij(a)&&a.status==="Vrij");

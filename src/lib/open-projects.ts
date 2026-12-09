@@ -8,6 +8,10 @@ export interface OpenProjectsQuery {
   afdelingen?: string[];
   /** Alleen werken van deze vestiging (leeg = alle vestigingen). */
   vestiging?: string;
+  /** Alleen werken van deze afdeling (leeg = alle). */
+  afdeling?: string;
+  /** Alleen werken van deze projectleider (sleutel, leeg = alle). */
+  projectleider?: string;
   offset?: number;
   limit?: number;
 }
@@ -29,13 +33,14 @@ export interface OpenProjectsOptions<P extends ProjectRecord> {
   isHidden: (p: P) => boolean;
   getAfdelingen: (p: P) => string[];
   getVestiging?: (p: P) => string;
+  getProjectleider?: (p: P) => string;
 }
 
 /** In-memory implementatie bovenop de centrale projectindex: loopt altijd de hele index door. */
 export function createIndexOpenProjectsProvider<P extends ProjectRecord>(
   opts: OpenProjectsOptions<P>,
 ): OpenProjectsProvider<P> {
-  return async ({ search = "", afdelingen = [], vestiging = "", offset = 0, limit = OPEN_PROJECTS_LIMIT }) => {
+  return async ({ search = "", afdelingen = [], vestiging = "", afdeling = "", projectleider = "", offset = 0, limit = OPEN_PROJECTS_LIMIT }) => {
     const q = search.trim().toLowerCase();
     const items: P[] = [];
     let matches = 0;
@@ -51,6 +56,8 @@ export function createIndexOpenProjectsProvider<P extends ProjectRecord>(
         if (afds.length && !afds.some((a) => afdelingen.includes(a))) continue;
       }
       if (vestiging && (opts.getVestiging?.(p) ?? "") !== vestiging) continue;
+      if (afdeling && !opts.getAfdelingen(p).map((a) => String(a || "").trim()).includes(afdeling)) continue;
+      if (projectleider && (opts.getProjectleider?.(p) ?? "") !== projectleider) continue;
       if (q && !opts.index.getProjectSearchText(p.id).includes(q)) continue;
       matches++;
       if (matches <= offset) continue;

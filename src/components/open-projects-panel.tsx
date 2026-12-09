@@ -25,6 +25,10 @@ export interface OpenProjectsPanelProps<P extends ProjectRecord> {
   planningVersion: number;
   /** Regio's waarop gefilterd kan worden (Noord, Midden, Zuid, West). */
   vestigingOpties?: string[];
+  /** Afdelingen waarop gefilterd kan worden. */
+  afdelingOpties?: { value: string; label: string }[];
+  /** Projectleiders waarop gefilterd kan worden (value = sleutel). */
+  plOpties?: { value: string; label: string }[];
   /** Zware renderdata: wordt uitsluitend voor de zichtbare resultaten opgebouwd. */
   getRowData: (project: P) => OpenProjectRowData;
   onOpen: (project: P) => void;
@@ -37,11 +41,13 @@ const DEBOUNCE_MS = 200;
 
 function OpenProjectsPanelInner<P extends ProjectRecord>({
   openProjectsProvider, afdelingenKey, projectVersion, planningVersion,
-  getRowData, onOpen, onPlan, onDragStartProject, onDragEndProject, vestigingOpties = [],
+  getRowData, onOpen, onPlan, onDragStartProject, onDragEndProject, vestigingOpties = [], afdelingOpties = [], plOpties = [],
 }: OpenProjectsPanelProps<P>) {
   const [zoek, setZoek] = useState("");
   const [query, setQuery] = useState("");
   const [vestiging, setVestiging] = useState("");
+  const [afdeling, setAfdeling] = useState("");
+  const [projectleider, setProjectleider] = useState("");
   const [items, setItems] = useState<P[]>([]);
   const [total, setTotal] = useState<number | undefined>(undefined);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -58,13 +64,13 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
     const id = ++reqRef.current;
     let cancelled = false;
     void (async () => {
-      const res = await openProjectsProvider({ search: query, afdelingen, vestiging, offset: 0, limit: OPEN_PROJECTS_LIMIT });
+      const res = await openProjectsProvider({ search: query, afdelingen, vestiging, afdeling, projectleider, offset: 0, limit: OPEN_PROJECTS_LIMIT });
       if (cancelled || id !== reqRef.current) return;
       setItems(res.items);
       setTotal(res.total);
     })();
     return () => { cancelled = true; };
-  }, [openProjectsProvider, query, afdelingen, vestiging, projectVersion, planningVersion]);
+  }, [openProjectsProvider, query, afdelingen, vestiging, afdeling, projectleider, projectVersion, planningVersion]);
 
   const countLabel = total !== undefined
     ? `${total} werk${total !== 1 ? "en" : ""} · sleep naar een cel`
@@ -72,12 +78,22 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
 
   return <div className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-hidden">
     <div className="px-4 py-3 border-b border-[rgba(15,23,42,0.06)] flex items-center justify-between gap-3 flex-wrap">
-      <h2 className="font-bold text-[#23272F] text-sm">Openstaande werken</h2>
+      <h2 className="font-bold text-[#23272F] text-sm">Nog in te plannen <span className="font-normal text-[#5F6673]">(status O)</span></h2>
       <div className="flex items-center gap-3 flex-wrap">
         <select value={vestiging} onChange={e => setVestiging(e.target.value)} aria-label="Filter op regio" title="Filter op regio"
           className={`py-1.5 px-2 text-xs rounded-[10px] border focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${vestiging ? "border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]" : "border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
           <option value="">Alle regio's</option>
           {vestigingOpties.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>
+        <select value={afdeling} onChange={e => setAfdeling(e.target.value)} aria-label="Filter op afdeling" title="Filter op afdeling"
+          className={`py-1.5 px-2 text-xs rounded-[10px] border focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 max-w-[11rem] ${afdeling ? "border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]" : "border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
+          <option value="">Alle afdelingen</option>
+          {afdelingOpties.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <select value={projectleider} onChange={e => setProjectleider(e.target.value)} aria-label="Filter op projectleider" title="Filter op projectleider"
+          className={`py-1.5 px-2 text-xs rounded-[10px] border focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 max-w-[11rem] ${projectleider ? "border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]" : "border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
+          <option value="">Alle projectleiders</option>
+          {plOpties.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <input value={zoek} onChange={e => setZoek(e.target.value)} placeholder="Zoek werk…"
           className="py-1.5 px-2.5 text-xs border border-[rgba(15,23,42,0.12)] rounded-[10px] text-[#23272F] bg-white focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50"/>
@@ -85,7 +101,7 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
       </div>
     </div>
     {items.length === 0
-      ? <p className="px-4 py-3 text-xs text-[#9AA1AD]">Geen openstaande werken.</p>
+      ? <p className="px-4 py-3 text-xs text-[#9AA1AD]">Geen werken met status O die nog ingepland moeten worden.</p>
       : <div className="divide-y divide-[rgba(15,23,42,0.05)] max-h-80 overflow-y-auto">
         {items.map(p => {
           const row = getRowData(p);

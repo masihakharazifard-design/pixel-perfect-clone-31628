@@ -8,7 +8,7 @@ import { loadProjectMeta, saveProjectMeta, EMPTY_META } from "@/lib/store";
 import { useAuth } from "@/components/auth-gate";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { werkKey, type ImportRow } from "@/lib/excel-parse";
-import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
+import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, projectleiderKey, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
 import { PAGE_SIZE, ExcelImportModal } from "./importeren";
 
 // ===== EMPLOYEE FORM =====
@@ -139,7 +139,8 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
   const conflicts=employees.filter(e=>{const ps=projects.filter(p=>p.medewerkers.includes(e.id)&&p.status==="In uitvoering");return ps.length>1;});
   const toFact=projects.filter(p=>p.status==="Afgerond");
   // Werken met status O die nog nergens zijn ingepland, op deadline gesorteerd (verlopen eerst)
-  const nogInplannen=useMemo(()=>{
+  const [nipRegio,setNipRegio]=useState("");const [nipAfd,setNipAfd]=useState("");const [nipPl,setNipPl]=useState("");
+  const nogInplannenAlle=useMemo(()=>{
     const gepland=new Set<string>();
     availability.forEach(a=>{
       if(!a.projectId||a.status!=="Ingepland")return;
@@ -154,6 +155,11 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
       .map(p=>({p,deadline:validDate(p.afloopdatum)?datePart(p.afloopdatum):validDate(p.startdatum)?datePart(p.startdatum):""}))
       .sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999")||String(a.p.werknummer).localeCompare(String(b.p.werknummer)));
   },[projects,availability,laatsteImport]);
+  const nipPlOpties=useMemo(()=>{const m=new Map<string,string>();nogInplannenAlle.forEach(({p})=>{const k=projectleiderKey(p,employees);if(k&&!m.has(k))m.set(k,plName(p,employees));});return [...m].sort((a,b)=>a[1].localeCompare(b[1],"nl"));},[nogInplannenAlle,employees]);
+  const nogInplannen=useMemo(()=>nogInplannenAlle.filter(({p})=>(!nipRegio||regioVan(p)===nipRegio)&&(!nipAfd||getAllAfds(p).includes(nipAfd as Afdeling))&&(!nipPl||projectleiderKey(p,employees)===nipPl)),[nogInplannenAlle,nipRegio,nipAfd,nipPl,employees]);
+  const nipSel=(v:string,set:(x:string)=>void,label:string,alle:string,opts:[string,string][])=><select value={v} onChange={e=>set(e.target.value)} aria-label={label} title={label}
+    className={`py-1 px-1.5 text-xs rounded-[8px] border max-w-[9rem] focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${v?"border-[#1E3A7B] font-semibold bg-[#EEF1F5] text-[#23272F]":"border-[rgba(15,23,42,0.12)] bg-white text-[#5F6673]"}`}>
+    <option value="">{alle}</option>{opts.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>;
   const dagenTot=(ds:string)=>Math.round((new Date(ds+"T12:00").getTime()-new Date(TODAY_STR+"T12:00").getTime())/86400000);
   const magFactureren=useAuth().rechten.facturatie;
   const stats=[
@@ -184,6 +190,11 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
           <h3 className="text-base leading-[22px] font-semibold text-[#23272F]">Nog in te plannen{nogInplannen.length>0&&<span className="ml-1.5 text-xs font-medium text-[#5F6673]">({nogInplannen.length})</span>}</h3>
           <button onClick={()=>onNav("personeelsplanning")} className="text-xs text-[#1E3A7B] hover:underline">Naar personeelsplanning</button>
         </div>
+        <div className="px-4 md:px-5 py-2 border-b border-[rgba(15,23,42,0.06)] flex gap-2 flex-wrap">
+          {nipSel(nipRegio,setNipRegio,"Filter op regio","Alle regio's",REGIOS.map(r=>[r,r]))}
+          {nipSel(nipAfd,setNipAfd,"Filter op afdeling","Alle afdelingen",AFDS.map(a=>[a,a]))}
+          {nipSel(nipPl,setNipPl,"Filter op projectleider","Alle projectleiders",nipPlOpties)}
+        </div>
         <div className="divide-y divide-[rgba(15,23,42,0.05)] max-h-[26rem] overflow-y-auto">
           {nogInplannen.slice(0,50).map(({p,deadline})=>{
             const n=deadline?dagenTot(deadline):null;
@@ -197,7 +208,7 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
               <span className={`px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${stijl}`}>{label}</span>
             </button>;
           })}
-          {nogInplannen.length===0&&<p className="px-5 py-8 text-center text-sm text-[#5F6673]">Alle werken met status O zijn ingepland.</p>}
+          {nogInplannen.length===0&&<p className="px-5 py-8 text-center text-sm text-[#5F6673]">{nogInplannenAlle.length?"Geen werken met deze filters.":"Alle werken met status O zijn ingepland."}</p>}
           {nogInplannen.length>50&&<p className="px-5 py-2 text-xs text-[#5F6673]">En nog {nogInplannen.length-50} werken.</p>}
         </div>
       </div>
