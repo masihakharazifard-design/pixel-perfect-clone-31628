@@ -1,6 +1,6 @@
 // Projectleiders: afkortingen (uit Excel "Projectl.") → volledige naam.
 // Vaste standaardlijst; aan te vullen/wijzigen via Instellingen → Projectleiders (settings.projectleiderNamen).
-export const DEFAULT_PL_NAMEN: Record<string, string> = { RV: "Ronald Voermans", CB: "Cris Bruin", DDH: "Dennis de Haan", RSC: "Rick Schwickard" };
+export const DEFAULT_PL_NAMEN: Record<string, string> = { RV: "Ronald Voermans", CB: "Cris Bruin", DDH: "Dennis de Haan", RSC: "Rick Schwickard", RDE: "Rick Deltenre" };
 
 export function normPlAliases(m: Record<string, string>): Record<string, string> {
   const o: Record<string, string> = {};
