@@ -450,10 +450,10 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
   const arOptions=useMemo(()=>["a","R"],[]);
   const typeOptions=useMemo(()=>[...new Set(projects.map(p=>typeLabel(p)).filter(Boolean))].sort(),[projects]);
   const plVan=(p:Project)=>plName(p,employees)||LEEG;
-  const vestVan=(p:Project)=>vestigingVan(p)||LEEG;
+  const vestVan=(p:Project)=>regioVan(p)||LEEG;
   const sorteer=(l:Set<string>)=>[...l].sort((a,b)=>a===LEEG?1:b===LEEG?-1:a.localeCompare(b,"nl"));
   const plOptions=useMemo(()=>sorteer(new Set(projects.map(plVan))),[projects,employees]);
-  const vestigingOptions=useMemo(()=>sorteer(new Set(projects.map(vestVan))),[projects]);
+  const vestigingOptions=useMemo(()=>[...regioOpties(),LEEG],[]);
 
   // Zoekbalk: zoekt in alle belangrijke velden tegelijk (alle zoekwoorden moeten voorkomen)
   const [zoek,setZoek]=useState("");
@@ -519,7 +519,6 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
         className="w-full pl-9 pr-9 py-2.5 text-sm bg-white border border-[rgba(15,23,42,0.12)] rounded-md text-[#23272F] focus:outline-none focus:ring-2 focus:ring-[#1E3A7B]/40"/>
       {zoek&&<button onClick={()=>{setZoek("");setPage(1);}} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5F6673] hover:text-[#23272F]" title="Zoekopdracht wissen"><X className="w-4 h-4"/></button>}
     </div>
-    {regios.length>0&&<div className="flex items-center gap-2"><RegioFilter value={regio} onChange={v=>{setRegio(v);setPage(1);}} opties={regios}/>{regio&&<button onClick={()=>setRegio("")} className="text-xs text-[#1E3A7B] font-semibold">Wis</button>}</div>}
     {showMobileFilters&&<div className="md:hidden bg-white rounded-lg border border-[rgba(15,23,42,0.06)] p-4 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold text-[#23272F]">Filteren</span>
@@ -531,7 +530,7 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
         <div><label className="text-xs text-[#5F6673] mb-1 block">A/R</label><ColMulti values={filters.ar} onChange={setMulti("ar")} options={arOptions}/></div>
         <div><label className="text-xs text-[#5F6673] mb-1 block">Type</label><ColMulti values={filters.type} onChange={setMulti("type")} options={typeOptions}/></div>
         <div><label className="text-xs text-[#5F6673] mb-1 block">Projectleider</label><ColMulti values={filters.projectleider} onChange={setMulti("projectleider")} options={plOptions}/></div>
-        <div><label className="text-xs text-[#5F6673] mb-1 block">Vestiging</label><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></div>
+        <div><label className="text-xs text-[#5F6673] mb-1 block">Regio</label><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></div>
       </div>
       <ColSearch value={filters.werknummer} onChange={set("werknummer")} placeholder="Zoek werknr..."/>
       <ColSearch value={filters.calculatiecode} onChange={set("calculatiecode")} placeholder="Zoek calculatiecode..."/>
@@ -579,7 +578,7 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
             <ColHeader label="Werknr." active={!!filters.werknummer}><ColSearch value={filters.werknummer} onChange={set("werknummer")} placeholder="Zoek werknr..."/></ColHeader>
             <ColHeader label="Calculatie.Code" active={!!filters.calculatiecode}><ColSearch value={filters.calculatiecode} onChange={set("calculatiecode")} placeholder="Zoek calculatiecode..."/></ColHeader>
             <ColHeader label="Projectl." active={filters.projectleider.length>0}><ColMulti values={filters.projectleider} onChange={setMulti("projectleider")} options={plOptions}/></ColHeader>
-            <ColHeader label="Vestiging" active={filters.vestiging.length>0}><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></ColHeader>
+            <ColHeader label="Regio" active={filters.vestiging.length>0}><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></ColHeader>
             <ColHeader label="Omschrijving" active={!!filters.omschrijving}><ColSearch value={filters.omschrijving} onChange={set("omschrijving")} placeholder="Zoek omschrijving..."/></ColHeader>
             <ColHeader label="Naam opdrachtgever" active={!!filters.opdrachtgever}><ColSearch value={filters.opdrachtgever} onChange={set("opdrachtgever")} placeholder="Zoek opdrachtgever..."/></ColHeader>
             <ColHeader label="Straat object" active={!!filters.straat}><ColSearch value={filters.straat} onChange={set("straat")} placeholder="Zoek straat..."/></ColHeader>
@@ -606,7 +605,7 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
               </td>
               <td className="px-3 py-3 text-[#5F6673]">{p.calculatiecode||"-"}</td>
               <td className="px-3 py-3 text-[#5F6673]">{plName(p,employees)||"-"}</td>
-              <td className="px-3 py-3 text-[#5F6673]">{vestigingVan(p)||"-"}</td>
+              <td className="px-3 py-3 text-[#5F6673]" title={vestigingVan(p)?`Vestiging: ${vestigingVan(p)}`:undefined}>{regioVan(p)||"-"}</td>
               <td className="px-3 py-3 text-[#23272F] max-w-56 truncate" title={p.projectnaam}>{p.projectnaam||"-"}</td>
               <td className="px-3 py-3 text-[#23272F]">{p.opdrachtgever||"-"}</td>
               <td className="px-3 py-3 text-[#5F6673]">{projStraat(p)||"-"}</td>
