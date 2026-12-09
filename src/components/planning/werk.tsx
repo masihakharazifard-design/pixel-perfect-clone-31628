@@ -13,7 +13,7 @@ import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { FacturatieTermijnen } from "@/components/facturatie-termijnen";
 import { listTaken, listTakenForProjects } from "@/lib/store";
 import { openGanttPrint, type GanttProject } from "@/lib/gantt-print";
-import { TakenTab, Afdeling, ProjectStatus, Project, Employee, AvailEntry, WORKDAY_START, useDC, AFDS, STATS, TODAY_STR, validDate, fmtDate, fmtTime, datePart, timePart, combineLocalDT, nid, nextWN, plName, getAllAfds, werkIdsVan, werkEmpIds, benodigd, planStatusOf, PLAN_STATUS_LABEL, werkAfdKleur, getProjectAssignedEmployees, badgeStyle, DeptBadge, DeptBadges, StatusBadge, Btn, Input, werkPlaats, Select, Textarea, Modal, ConfirmModal } from "./basis";
+import { TakenTab, Afdeling, ProjectStatus, Project, Employee, AvailEntry, WORKDAY_START, useDC, AFDS, STATS, TODAY_STR, validDate, fmtDate, fmtTime, datePart, timePart, combineLocalDT, nid, nextWN, plName, getAllAfds, werkIdsVan, werkEmpIds, benodigd, planStatusOf, PLAN_STATUS_LABEL, werkAfdKleur, getProjectAssignedEmployees, badgeStyle, DeptBadge, DeptBadges, StatusBadge, Btn, Input, werkPlaats, regioVan, REGIOS, Select, Textarea, Modal, ConfirmModal } from "./basis";
 import { magGeschiedenis } from "./schermen";
 import { PlanEmployeeModal } from "./personeelsplanning";
 
@@ -116,7 +116,7 @@ export function ProjectForm({initial,employees,projects,availability,onSave,onCa
       <Select label="Status" value={f.status} onChange={v=>set("status",v as ProjectStatus)} options={STATS.map(s=>({value:s,label:s}))}/>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-      <Input label="Regio / Vestiging" value={f.region||""} onChange={v=>set("region",v)} placeholder="bijv. West, Noord, Zuid"/>
+      <Select label="Regio" value={regioVan(f as Project)} onChange={v=>set("region",v)} options={[{value:"",label:"Geen regio"},...REGIOS.map(r=>({value:r,label:r}))]}/>
       <div className="grid grid-cols-2 gap-2">
         <Input label="Startdatum" value={sDate} onChange={v=>setStart(v,sTime)} type="date" required/>
         <Input label="Starttijd" value={sTime} onChange={v=>setStart(sDate,v)} type="time"/>

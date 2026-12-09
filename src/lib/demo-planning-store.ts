@@ -422,6 +422,11 @@ export async function listTaken(projectId: string): Promise<Taak[]> {
   return sorteerTaken(readTaken().filter((t) => t.projectId === projectId));
 }
 
+/** Dubbel werk samenvoegen: taken verplaatsen (documenten bestaan in de demo niet). */
+export async function verplaatsWerkgegevens(van: string, naar: string): Promise<void> {
+  localStorage.setItem(TAKEN_KEY, JSON.stringify(readTaken().map((t) => (t.projectId === van ? { ...t, projectId: naar } : t))));
+}
+
 export async function listTakenForProjects(projectIds: string[]): Promise<Map<string, Taak[]>> {
   const out = new Map<string, Taak[]>();
   if (!projectIds.length) return out;

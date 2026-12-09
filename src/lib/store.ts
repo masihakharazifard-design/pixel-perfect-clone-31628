@@ -152,6 +152,11 @@ export async function resetDemoData(): Promise<void> {
   await mod.resetDemoData();
 }
 
+/** Dubbel werk samenvoegen: documenten en taken naar het werk dat blijft. */
+export async function verplaatsWerkgegevens(van: string, naar: string): Promise<void> {
+  return (await impl()).verplaatsWerkgegevens(van, naar);
+}
+
 // ===== Taken per werk =====
 export async function listTaken(projectId: string): Promise<Taak[]> {
   return (await impl()).listTaken(projectId);

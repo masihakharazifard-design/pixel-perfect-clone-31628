@@ -9,7 +9,7 @@ import { useProjectIndexVersion } from "@/lib/project-index";
 import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { createIndexOpenProjectsProvider, type OpenProjectsProvider } from "@/lib/open-projects";
 import { OpenProjectsPanel } from "@/components/open-projects-panel";
-import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal } from "./basis";
+import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, vestigingVan, RegioFilter, Select, Modal } from "./basis";
 import { vraagNotitie } from "./schermen";
 
 // ===== MEDEWERKER INPLANNEN =====
@@ -1168,11 +1168,20 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   aantalIngeplandRef.current=aantalIngepland;
   const openProjectsProvider=useMemo<OpenProjectsProvider<Project>>(()=>createIndexOpenProjectsProvider<Project>({
     index:projectIndex,
-    // Uit de lijst zodra er minstens één medewerker op het werk staat
-    isHidden:p=>String((p as Project).statusExcel||"").trim().toUpperCase()!=="O"
-      ||aantalIngeplandRef.current(p as Project)>0,
+    // Elk werk met Excel-status "O" staat in de lijst, ook als er al medewerkers op staan
+    // (het label toont of het niet, gedeeltelijk of volledig ingepland is).
+    isHidden:p=>String((p as Project).statusExcel||"").trim().toUpperCase()!=="O",
     getAfdelingen:p=>getAllAfds(p as Project),
+    getVestiging:p=>vestigingVan(p as Project),
   }),[]);
+  const openVestigingen=useMemo(()=>{
+    const s=new Set<string>();
+    projectIndex.getOrder().forEach(id=>{
+      const p=getIndexedProject(id);
+      if(p&&String(p.statusExcel||"").trim().toUpperCase()==="O"){const v=vestigingVan(p);if(v)s.add(v);}
+    });
+    return [...s].sort((a,b)=>a.localeCompare(b,"nl"));
+  },[projVersion]);
   // Verandert alleen na een echte planningwijziging (nieuwe availability-referentie).
   const planningVersionRef=useRef(0);
   const planningVersion=useMemo(()=>++planningVersionRef.current,[avIdx,ingeplandPerWerk]);
@@ -1423,7 +1432,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
 
     {/* ===== Openstaande werken ===== */}
     <OpenProjectsPanel<Project> openProjectsProvider={openProjectsProvider} afdelingenKey={openAfdKey}
-      projectVersion={projVersion} planningVersion={planningVersion} getRowData={openRowData}
+      projectVersion={projVersion} planningVersion={planningVersion} getRowData={openRowData} vestigingOpties={openVestigingen}
       onOpen={onOpenProject} onPlan={p=>setProjMenu(p)}
       onDragStartProject={id=>setDragProject(id)} onDragEndProject={()=>setDragProject(null)}/>
 

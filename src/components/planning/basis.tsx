@@ -704,15 +704,25 @@ export function werkLabel(id?:string|null):string{
 }
 
 // ===== Regio =====
-// Regio van een werk: het veld "Regio / Vestiging" (of de Excel-kolom Vestiging); is die leeg, dan de plaats.
+// Alleen de vier regio's Noord, Midden, Zuid en West. De regio komt uit het veld "Regio / Vestiging"
+// of de Excel-kolom Vestiging (bijv. "Vestiging West" telt als West). Plaatsnamen tellen niet als regio.
+export const REGIOS=["Noord","Midden","Zuid","West"] as const;
+const REGIO_RE=REGIOS.map(r=>[r,new RegExp(`(^|[^a-z])${r.toLowerCase()}([^a-z]|$)`)] as const);
 export function regioVan(p?:Project|null):string{
   if(!p)return "";
-  return String(p.region||p.vestiging||p.plaatsObject||p.plaats||"").trim();
+  for(const bron of [p.region,p.vestiging]){
+    const t=String(bron||"").toLowerCase();
+    const hit=REGIO_RE.find(([,re])=>re.test(t));
+    if(hit)return hit[0];
+  }
+  return "";
 }
-export function regioOpties(projects:Iterable<Project|undefined|null>):string[]{
-  const s=new Set<string>();
-  for(const p of projects){const r=regioVan(p);if(r)s.add(r);}
-  return [...s].sort((a,b)=>a.localeCompare(b,"nl"));
+// Vestiging van een werk (Excel-kolom Vestiging, anders het veld Regio / Vestiging)
+export function vestigingVan(p?:Project|null):string{
+  return String(p?.vestiging||p?.region||"").replace(/\s+/g," ").trim();
+}
+export function regioOpties(_projects?:Iterable<Project|undefined|null>):string[]{
+  return [...REGIOS];
 }
 export function RegioFilter({value,onChange,opties,className=""}:{value:string;onChange:(v:string)=>void;opties:string[];className?:string}){
   return <select value={value} onChange={e=>onChange(e.target.value)} title="Filter op regio" aria-label="Filter op regio"

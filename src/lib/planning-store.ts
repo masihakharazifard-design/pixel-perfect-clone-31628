@@ -275,6 +275,14 @@ export async function projectDocumentUrl(pad: string): Promise<string> {
   return data.signedUrl;
 }
 
+/** Dubbel werk samenvoegen: documenten en taken van het ene werk naar het andere verplaatsen. */
+export async function verplaatsWerkgegevens(van: string, naar: string): Promise<void> {
+  const docs = await supabase.from("project_documents").update({ project_id: naar }).eq("project_id", van);
+  if (docs.error) throw docs.error;
+  const taken = await supabase.from("project_taken").update({ project_id: naar }).eq("project_id", van);
+  if (taken.error) throw taken.error;
+}
+
 export async function deleteProjectDocument(doc: ProjectDocument): Promise<void> {
   const { error } = await supabase.from("project_documents").delete().eq("id", doc.id);
   if (error) throw error;

@@ -8,7 +8,7 @@ import FeedbackBalk from "@/components/feedback-balk";
 import { type WerkbonDag } from "@/lib/werkbon";
 import { stuurWerkbon } from "@/lib/werkbon.functions";
 import { toast } from "sonner";
-import { loadAll, upsertRow, upsertRows, deleteRow, deleteRows, loadProjectMetaBatch, listProjectDocuments, savePlanningRows, setProjectStatusDb, patchSettings, type ProjectMeta } from "@/lib/store";
+import { loadAll, upsertRow, upsertRows, deleteRow, deleteRows, loadProjectMetaBatch, listProjectDocuments, savePlanningRows, setProjectStatusDb, patchSettings, saveProjectMeta, verplaatsWerkgegevens, EMPTY_META, type ProjectMeta } from "@/lib/store";
 import { DEMO_MODE } from "@/lib/demo-mode";
 import { toDateStr } from "@/lib/werkdagen";
 import { useAuth } from "@/components/auth-gate";
@@ -207,12 +207,15 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
       fail("De projectstatus kon niet worden bijgewerkt:",e);
     }
   };
-  // ===== Dubbele werken (zelfde werknummer, omschrijving, opdrachtgever, adres en plaats) =====
+  // ===== Dubbele werken =====
+  // Hetzelfde werknummer = hetzelfde werk (zo werkt de Excel-import ook). Zonder werknummer:
+  // zelfde omschrijving, opdrachtgever, adres en plaats.
   const dubbeleGroepen=useMemo(()=>{
     const norm=(s?:string)=>String(s||"").toLowerCase().replace(/\s+/g," ").trim();
     const map=new Map<string,Project[]>();
     projects.forEach(p=>{
-      const k=[werkKey(p.werknummer),norm(p.projectnaam),norm(p.opdrachtgever),norm(projStraat(p)),norm(projPlaatsObj(p))].join("|");
+      const nr=werkKey(p.werknummer);
+      const k=nr?"nr:"+nr:["",norm(p.projectnaam),norm(p.opdrachtgever),norm(projStraat(p)),norm(projPlaatsObj(p))].join("|");
       map.set(k,[...(map.get(k)||[]),p]);
     });
     return [...map.values()].filter(g=>g.length>1);
@@ -244,18 +247,46 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
         return metaInhoud||(taken.get(id)?.length||0)>0||docs.has(id);
       };
       const aantalPlan=(id:string)=>avail.filter(a=>a.projectId===id).length;
+      const gevuld=(p:Project)=>Object.values(p).filter(v=>v!==""&&v!=null&&!(Array.isArray(v)&&!v.length)).length;
       const ups:AvailEntry[]=[];const rem:string[]=[];const weg:string[]=[];let behouden=0;
-      groepen.forEach(g=>{
-        const keep=[...g].sort((a,b)=>(aantalPlan(b.id)-aantalPlan(a.id))||(Number(heeftEigen(b.id))-Number(heeftEigen(a.id))))[0];
-        g.filter(p=>p.id!==keep.id).forEach(p=>{
-          if(heeftEigen(p.id)){behouden++;return;}
+      const aangevuld:Project[]=[];
+      for(const g of groepen){
+        // Het werk met de meeste planning blijft; daarna het werk met eigen gegevens, daarna het meest ingevulde
+        const keep=[...g].sort((a,b)=>(aantalPlan(b.id)-aantalPlan(a.id))||(Number(heeftEigen(b.id))-Number(heeftEigen(a.id)))||(gevuld(b)-gevuld(a)))[0];
+        let keepNieuw:Project={...keep};let keepMeta:ProjectMeta={...EMPTY_META,...(meta.get(keep.id)||{})};let metaGewijzigd=false;
+        for(const p of g.filter(x=>x.id!==keep.id)){
+          // Eigen gegevens (notities, taken, documenten) gaan mee naar het werk dat blijft
+          if(heeftEigen(p.id)){
+            try{
+              await verplaatsWerkgegevens(p.id,keep.id);
+              const m=meta.get(p.id);
+              if(m){
+                const notities=[keepMeta.notities?.trim(),m.notities?.trim()].filter(Boolean);
+                keepMeta={
+                  docs:[...new Set([...(keepMeta.docs||[]),...(m.docs||[])])],
+                  termijnen:{...(m.termijnen||{}),...Object.fromEntries(Object.entries(keepMeta.termijnen||{}).filter(([,v])=>v))},
+                  notities:[...new Set(notities)].join("\n"),
+                };
+                metaGewijzigd=true;
+              }
+            }catch{behouden++;continue;}
+          }
+          // Lege velden van het werk dat blijft aanvullen
+          (Object.keys(p) as (keyof Project)[]).forEach(k=>{
+            const v=p[k],h=keepNieuw[k];
+            const leeg=h===""||h==null||(Array.isArray(h)&&!h.length);
+            if(k!=="id"&&leeg&&v!==""&&v!=null&&!(Array.isArray(v)&&!v.length))keepNieuw={...keepNieuw,[k]:v};
+          });
           avail.filter(a=>a.projectId===p.id).forEach(a=>{
             const alAanwezig=avail.some(x=>x.projectId===keep.id&&x.employeeId===a.employeeId&&x.date===a.date);
             if(alAanwezig)rem.push(a.id);else ups.push({...a,projectId:keep.id});
           });
           weg.push(p.id);
-        });
-      });
+        }
+        if(metaGewijzigd)await saveProjectMeta(keep.id,keepMeta);
+        if(JSON.stringify(keepNieuw)!==JSON.stringify(keep))aangevuld.push(keepNieuw);
+      }
+      if(aangevuld.length){for(const b of blokken(aangevuld,150))await upsertRows("projects",b);}
       if(!weg.length){if(!automatisch)toast.info("Er zijn geen dubbele werken die veilig verwijderd kunnen worden.");return;}
       for(const b of blokken(ups,200))await savePlanningRows(b,[],"werken_samengevoegd");
       for(const b of blokken(rem,200))await savePlanningRows([],b,"werken_samengevoegd");
@@ -263,7 +294,8 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
       const wegSet=new Set(weg);const remSet=new Set(rem);const upMap=new Map(ups.map(u=>[u.id,u]));
       localWriteRef.current++;
       setAvail(cur=>cur.filter(a=>!remSet.has(a.id)).map(a=>upMap.get(a.id)||a));
-      setProjects(cur=>cur.filter(p=>!wegSet.has(p.id)));
+      const aanvulMap=new Map(aangevuld.map(p=>[p.id,p]));
+      setProjects(cur=>cur.filter(p=>!wegSet.has(p.id)).map(p=>aanvulMap.get(p.id)||p));
       setDbError("");
       toast.success(`${weg.length} dubbele werk${weg.length===1?"":"en"} ${automatisch?"automatisch ":""}opgeruimd${behouden?` — ${behouden} met eigen gegevens bleven staan`:""}.`);
     }catch(e){
@@ -558,15 +590,29 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
       };
     };
 
-    // Alleen toevoegen: bestaande werken (match op Werknr.) worden genegeerd.
-    const next=[...projects];
+    // Nieuwe werken toevoegen. Bestaande werken (match op Werknr.) blijven staan; alleen de
+    // velden die uit Excel komen (status, vestiging, A/R, calculatiecode) worden bijgewerkt,
+    // zodat bijv. een werk dat in Excel op "O" is gezet ook bij Openstaande werken verschijnt.
+    let next=[...projects];
     const bekendeNrs=new Set<string>();
     next.forEach(p=>{const nr=werkKey(p.werknummer);if(nr)bekendeNrs.add(nr);});
     const changed:Project[]=[];
-    let nieuw=0,overgeslagen=0;
+    let nieuw=0,overgeslagen=0,bijgewerkt=0;
     rows.forEach(r=>{
       const nr=werkKey(r.werknummer);
-      if(nr&&bekendeNrs.has(nr)){overgeslagen++;return;}
+      if(nr&&bekendeNrs.has(nr)){
+        const excel:Partial<Project>={statusExcel:r.statusRaw||"",vestiging:r.vestiging||"",ar:r.ar||"",calculatiecode:r.calculatiecode||""};
+        let raak=false;
+        next=next.map(p=>{
+          if(werkKey(p.werknummer)!==nr)return p;
+          const upd={...p};
+          (Object.keys(excel) as (keyof Project)[]).forEach(k=>{const v=excel[k];if(v!==""&&v!==p[k]){(upd as Record<string,unknown>)[k]=v;raak=true;}});
+          if(raak&&!changed.some(c=>c.id===upd.id))changed.push(upd);
+          return raak?upd:p;
+        });
+        if(raak)bijgewerkt++;else overgeslagen++;
+        return;
+      }
       const created=createProjectFromImportRow(r);
       next.push(created);changed.push(created);nieuw++;
       if(nr)bekendeNrs.add(nr);
@@ -581,7 +627,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
     }
     setProjects(next);
     setDbError("");
-    toast.success(`Excel-import voltooid — ${nieuw} nieuwe werken toegevoegd${overgeslagen?`, ${overgeslagen} bestaande overgeslagen`:""}.`);
+    toast.success(`Excel-import voltooid — ${nieuw} nieuwe werken toegevoegd${bijgewerkt?`, ${bijgewerkt} bestaande bijgewerkt (status/vestiging)`:""}${overgeslagen?`, ${overgeslagen} ongewijzigd`:""}.`);
 
   };
 

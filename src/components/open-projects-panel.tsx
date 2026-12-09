@@ -23,6 +23,8 @@ export interface OpenProjectsPanelProps<P extends ProjectRecord> {
   projectVersion: number;
   /** Versie van de planningregels; wijzigt alleen bij een opgeslagen planningwijziging. */
   planningVersion: number;
+  /** Vestigingen waarop gefilterd kan worden. */
+  vestigingOpties?: string[];
   /** Zware renderdata: wordt uitsluitend voor de zichtbare resultaten opgebouwd. */
   getRowData: (project: P) => OpenProjectRowData;
   onOpen: (project: P) => void;
@@ -35,13 +37,13 @@ const DEBOUNCE_MS = 200;
 
 function OpenProjectsPanelInner<P extends ProjectRecord>({
   openProjectsProvider, afdelingenKey, projectVersion, planningVersion,
-  getRowData, onOpen, onPlan, onDragStartProject, onDragEndProject,
+  getRowData, onOpen, onPlan, onDragStartProject, onDragEndProject, vestigingOpties = [],
 }: OpenProjectsPanelProps<P>) {
   const [zoek, setZoek] = useState("");
   const [query, setQuery] = useState("");
+  const [vestiging, setVestiging] = useState("");
   const [items, setItems] = useState<P[]>([]);
   const [total, setTotal] = useState<number | undefined>(undefined);
-  const [hasMore, setHasMore] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const reqRef = useRef(0);
 
@@ -56,23 +58,27 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
     const id = ++reqRef.current;
     let cancelled = false;
     void (async () => {
-      const res = await openProjectsProvider({ search: query, afdelingen, offset: 0, limit: OPEN_PROJECTS_LIMIT });
+      const res = await openProjectsProvider({ search: query, afdelingen, vestiging, offset: 0, limit: OPEN_PROJECTS_LIMIT });
       if (cancelled || id !== reqRef.current) return;
       setItems(res.items);
       setTotal(res.total);
-      setHasMore(res.hasMore);
     })();
     return () => { cancelled = true; };
-  }, [openProjectsProvider, query, afdelingen, projectVersion, planningVersion]);
+  }, [openProjectsProvider, query, afdelingen, vestiging, projectVersion, planningVersion]);
 
   const countLabel = total !== undefined
     ? `${total} werk${total !== 1 ? "en" : ""} · sleep naar een cel`
-    : `${OPEN_PROJECTS_LIMIT}+ werken · sleep naar een cel`;
+    : "sleep naar een cel";
 
   return <div className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-hidden">
     <div className="px-4 py-3 border-b border-[rgba(15,23,42,0.06)] flex items-center justify-between gap-3 flex-wrap">
       <h2 className="font-bold text-[#23272F] text-sm">Openstaande werken</h2>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        {vestigingOpties.length > 0 && <select value={vestiging} onChange={e => setVestiging(e.target.value)} aria-label="Filter op vestiging" title="Filter op vestiging"
+          className={`py-1.5 px-2 text-xs rounded-[10px] border focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${vestiging ? "border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]" : "border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
+          <option value="">Alle vestigingen</option>
+          {vestigingOpties.map(v => <option key={v} value={v}>{v}</option>)}
+        </select>}
         <input value={zoek} onChange={e => setZoek(e.target.value)} placeholder="Zoek werk…"
           className="py-1.5 px-2.5 text-xs border border-[rgba(15,23,42,0.12)] rounded-[10px] text-[#23272F] bg-white focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50"/>
         <span className="text-xs text-[#5F6673]">{countLabel}</span>
@@ -98,7 +104,6 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
             <button onClick={() => onPlan(p)} className="text-xs text-[#5F6673] font-semibold flex-shrink-0">Inplannen</button>
           </div>;
         })}
-        {hasMore && <p className="px-4 py-2 text-xs text-[#5F6673]">Meer dan {OPEN_PROJECTS_LIMIT} resultaten. Verfijn je zoekopdracht.</p>}
       </div>}
   </div>;
 }
