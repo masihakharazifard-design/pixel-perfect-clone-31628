@@ -537,7 +537,8 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
   const saveAbsence=async(d:AbsenceDraft)=>{
     const dates=getDatesInRange(new Date(d.startDate+"T12:00"),new Date(d.endDate+"T12:00"));
     const pid=d.periodeId||"per-"+nid();
-    const removed=avail.filter(a=>a.periodeId===pid||(a.employeeId===d.employeeId&&!a.projectId&&dates.includes(a.date)&&a.status===d.status));
+    const weg=new Set(d.verwijderPlanning||[]);
+    const removed=avail.filter(a=>weg.has(a.id)||a.periodeId===pid||(a.employeeId===d.employeeId&&!a.projectId&&dates.includes(a.date)&&a.status===d.status));
     const base=avail.filter(a=>!removed.includes(a));
     const rows:AvailEntry[]=dates.map(date=>({id:"av-"+nid(),employeeId:d.employeeId,date,startTime:d.startTime,endTime:d.endTime,status:d.status,note:d.note||undefined,periodeId:pid}));
     await persistPlanning([...base,...rows],rows,removed.map(a=>a.id),"afwezigheid_opgeslagen","Afwezigheid opgeslagen.");

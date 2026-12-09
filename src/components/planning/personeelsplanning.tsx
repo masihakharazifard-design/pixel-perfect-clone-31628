@@ -262,7 +262,9 @@ export function FilterManagerModal({filters,onSave,onClose}:{filters:PlanFilter[
 }
 
 // ===== AFWEZIGHEID (vakantie, ziek, vrij, bezet) =====
-export interface AbsenceDraft{periodeId?:string;employeeId:string;startDate:string;endDate:string;startTime:string;endTime:string;status:AvailStatus;note:string;wholeDay:boolean;}
+export interface AbsenceDraft{periodeId?:string;employeeId:string;startDate:string;endDate:string;startTime:string;endTime:string;status:AvailStatus;note:string;wholeDay:boolean;
+  /** Planningregels die in dezelfde opslag weg moeten (afwezig op een dag met werk) */
+  verwijderPlanning?:string[];}
 export function AbsenceModal({employees,availability,draft,onSave,onDelete,onClose}:{
   employees:Employee[];availability:AvailEntry[];draft:AbsenceDraft;
   onSave:(d:AbsenceDraft)=>Promise<void>;onDelete?:(periodeId:string)=>Promise<void>;onClose:()=>void;
@@ -826,6 +828,23 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   };
 
 
+  // ===== Afwezigheid op dagen met planning =====
+  // Vakantie/ziek/vrij/bezet op een dag waar al werk staat: eerst vragen. Nooit tegelijk afwezig én ingepland.
+  const [afwAsk,setAfwAsk]=useState<{d:AbsenceDraft;rows:AvailEntry[];klaar?:()=>void}|null>(null);
+  const saveAbsenceVeilig=async(d:AbsenceDraft,klaar?:()=>void)=>{
+    if((["Vakantie","Ziek","Vrij","Niet beschikbaar","Bezet"] as AvailStatus[]).includes(d.status)){
+      const rows=availability.filter(a=>a.employeeId===d.employeeId&&a.status==="Ingepland"&&!!a.projectId
+        &&a.date>=d.startDate&&a.date<=d.endDate&&overlaps(d.startTime,d.endTime,a.startTime,a.endTime));
+      if(rows.length){setAfwAsk({d,rows,klaar});return;}
+    }
+    await onSaveAbsence(d);klaar?.();
+  };
+  const bevestigAfwezig=async()=>{
+    const a=afwAsk;if(!a)return;setAfwAsk(null);
+    // In één opslag: planning weg én afwezigheid erin
+    await onSaveAbsence({...a.d,verwijderPlanning:a.rows.map(r=>r.id)});a.klaar?.();
+  };
+
   // ===== Blokken doortrekken (resize) =====
   const seriesRows=(b:AvailEntry)=>{
     if(b.projectId)return b.reeksId?availability.filter(a=>a.reeksId===b.reeksId&&a.employeeId===b.employeeId):[b];
@@ -872,7 +891,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     if(!block.projectId){
       const dts=seriesDates(block);
       const endTime=patch.endTime||block.endTime;
-      await onSaveAbsence({periodeId:block.periodeId,employeeId:block.employeeId,startDate:dts[0]||block.date,
+      await saveAbsenceVeilig({periodeId:block.periodeId,employeeId:block.employeeId,startDate:dts[0]||block.date,
         endDate:patch.endDate||dts[dts.length-1]||block.date,startTime:block.startTime,endTime,
         status:block.status,note:block.note||"",wholeDay:block.startTime==="00:00"&&endTime==="23:59"});
       return;
@@ -960,21 +979,44 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     // In het weekend inplannen kan alleen bewust via het inplanvenster (vinkje weekend).
     let ds=dsDoel;
     for(let i=0;i<14&&(isWeekendStr(ds)||feestdagOp(ds));i++)ds=shiftDate(ds,1);
-    if(ds!==dsDoel&&(block||pid))toast.info(`Niet in het weekend ingepland: verplaatst naar ${fmtDate(ds)}.`);
+    const weekendMelding=()=>{if(ds!==dsDoel)toast.info(`Niet in het weekend ingepland: op ${fmtDate(ds)} gezet.`);};
+    const naam=(id:string)=>employees.find(x=>x.id===id)?.naam||"De medewerker";
+    // Staat dit werk die dag al bij deze medewerker?
+    const alOpWerk=(projectId:string|undefined|null,negeer?:string)=>!!projectId&&availability.some(a=>a.id!==negeer&&a.employeeId===empId&&a.date===ds&&a.projectId===projectId&&a.status==="Ingepland");
     if(block){
       if(block.employeeId===empId&&block.date===ds)return;
       if(!canAct(block.projectId,block.employeeId)||!visEmpIds.has(empId)){if(block.projectId)toast.error(FILTER_MSG);return;}
       const teamRows=block.projectId?teamRowsForDay(availability,block.projectId,block.date):[];
       if(teamRows.length>1){setTeamChoice({block,empId,date:ds,teamRows});return;}
-      if(await tryCommit(metMeeschuiven(availability,[{...block,employeeId:empId,date:ds,isFirstOfDay:false,volgorde:undefined}],r=>canActSilent(r.projectId,r.employeeId)),[],true))
+      // Zelfde werk staat er al: samenvoegen (het gesleepte blok vervalt), geen dubbele regel
+      if(alOpWerk(block.projectId,block.id)){
+        if(await tryCommit([],[block.id],true)){weekendMelding();toast.success(`Dit werk stond op ${fmtDate(ds)} al ingepland; samengevoegd.`);}
+        return;
+      }
+      if(block.projectId&&isGeblokkeerd(availability,empId,ds,block.startTime,block.endTime,[block.id])){
+        toast.error(`${naam(empId)} is op ${fmtDate(ds)} niet beschikbaar (vrij, ziek of vakantie).`);return;
+      }
+      const alles=metMeeschuiven(availability,[{...block,employeeId:empId,date:ds,isFirstOfDay:false,volgorde:undefined}],r=>canActSilent(r.projectId,r.employeeId));
+      const opgeschoven=alles.filter(r=>r.id!==block.id);
+      if(await tryCommit(alles,[],true)){
+        weekendMelding();
+        // Laat zien welk ander werk daardoor is opgeschoven (nooit stilletjes)
+        if(opgeschoven.length){
+          const werken=[...new Set(opgeschoven.map(r=>{const p=getIndexedProject(r.projectId);return p?(p.projectnaam||p.werknummer):"ander werk";}))];
+          const tot=opgeschoven.map(r=>r.date).sort().pop()!;
+          toast.info(`${naam(empId)}: ${werken.join(", ")} ${werken.length>1?"zijn":"is"} opgeschoven (t/m ${fmtDate(tot)}), zodat niets dubbel staat.`,{duration:8000});
+        }
         vraagNotitie(block.projectId,`Verschoven naar ${fmtDate(ds)}`);
+      }
       return;
     }
     if(!pid)return;
     const p=visProj(pid);if(!p||!visEmpIds.has(empId)){toast.error(FILTER_MSG);return;}
+    if(alOpWerk(p.id)){toast.info(`${naam(empId)} staat op ${fmtDate(ds)} al op dit werk.`);return;}
     // Werkdag van de afdeling (Stoffering/Schilderwerk 07:00, Zonwering 08:00) tot 17:00
     const st=defaultStartFor(p);const et=WORKDAY_END;
-    await tryCommit([{id:"plan-"+nid(),employeeId:empId,date:ds,startTime:st,endTime:et,status:"Ingepland",note:`${p.werknummer} – ${p.projectnaam}`,projectId:p.id}],[],true);
+    if(isGeblokkeerd(availability,empId,ds,st,et)){toast.error(`${naam(empId)} is op ${fmtDate(ds)} niet beschikbaar (vrij, ziek of vakantie).`);return;}
+    if(await tryCommit([{id:"plan-"+nid(),employeeId:empId,date:ds,startTime:st,endTime:et,status:"Ingepland",note:`${p.werknummer} – ${p.projectnaam}`,projectId:p.id}],[],true))weekendMelding();
   };
 
   // Planning verwijderen: de dag hernummeren en zo nodig het volgende project promoveren
@@ -996,7 +1038,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     // Bezet: eerst een omschrijving laten invullen (bijv. waarmee de medewerker bezet is)
     // Bezet en Gereserveerd: eerst een omschrijving laten invullen
     if(status==="Bezet"||status==="Gereserveerd"){setAbsModal({employeeId:empId,startDate:ds,endDate:ds,startTime:"00:00",endTime:"23:59",status,note:"",wholeDay:true});return;}
-    await onSaveAbsence({employeeId:empId,startDate:ds,endDate:ds,startTime:"00:00",endTime:"23:59",status,note:"",wholeDay:true});
+    await saveAbsenceVeilig({employeeId:empId,startDate:ds,endDate:ds,startTime:"00:00",endTime:"23:59",status,note:"",wholeDay:true});
   };
 
   // ===== Vaste vrije dagen =====
@@ -1492,6 +1534,18 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       onClose={async()=>{setPlanModal(null);await cancelVrijException();}}/>}
     {ffModal&&<FixedFreeDaysModal employees={visEmp.length?visEmp:employees} series={fixedSeries} draft={ffModal}
       onSave={saveFixedFree} onDelete={async pid=>{await deleteFixedFree(pid);setFfModal(null);}} onClose={()=>setFfModal(null)}/>}
+    {afwAsk&&<Modal title={`${afwAsk.d.status}: er staat al werk gepland`} onClose={()=>setAfwAsk(null)} width="max-w-md">
+      <div className="p-4 md:p-6 space-y-3">
+        <p className="text-sm text-[#5F6673]">{employees.find(x=>x.id===afwAsk.d.employeeId)?.naam||"Deze medewerker"} staat in deze periode al ingepland. Iemand kan niet tegelijk afwezig zijn en ingepland staan.</p>
+        <div className="rounded-md border border-[#F6DCA5] bg-[#FEF3DC] p-3 space-y-1 max-h-40 overflow-y-auto">
+          {afwAsk.rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(r=>{const p=getIndexedProject(r.projectId);return <p key={r.id} className="text-xs text-[#7A4A00]">{fmtDate(r.date)} · {p?`${p.werknummer} – ${p.projectnaam}`:(r.note||"werk")}</p>;})}
+        </div>
+        <div className="flex justify-end gap-2 flex-wrap">
+          <Btn variant="secondary" onClick={()=>setAfwAsk(null)}>Annuleren</Btn>
+          <Btn onClick={bevestigAfwezig}>Planning weghalen en {afwAsk.d.status.toLowerCase()} opslaan</Btn>
+        </div>
+      </div>
+    </Modal>}
     {ffAsk&&<Modal title="Er staat al werk gepland" onClose={()=>setFfAsk(null)} width="max-w-md">
       <div className="p-4 md:p-6 space-y-3">
         <p className="text-sm text-[#5F6673]">Op deze vaste vrije dagen staat al projectplanning. De planning blijft volledig staan; deze datums worden geen vrije dag.</p>
@@ -1526,7 +1580,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       </div>
     </Modal>}
     {absModal&&<AbsenceModal employees={employees} availability={availability} draft={absModal}
-      onSave={async d=>{await onSaveAbsence(d);setAbsModal(null);}}
+      onSave={async d=>{await saveAbsenceVeilig(d,()=>setAbsModal(null));}}
       onDelete={async pid=>{await onDeleteAbsence(pid);setAbsModal(null);}}
       onClose={()=>setAbsModal(null)}/>}
     {showColors&&<ColorManagerModal settings={settings} teams={teams.map(t=>({key:t.key,label:t.label}))} projectleiders={plSchilder}
