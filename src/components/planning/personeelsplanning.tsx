@@ -953,9 +953,14 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   };
 
 
-  const dropOnCell=async(empId:string,ds:string)=>{
+  const dropOnCell=async(empId:string,dsDoel:string)=>{
     const block=dragBlock;const pid=dragProject;
     setDragProject(null);setDragBlock(null);
+    // Losgelaten op zaterdag/zondag (of een feestdag): naar de eerstvolgende werkdag.
+    // In het weekend inplannen kan alleen bewust via het inplanvenster (vinkje weekend).
+    let ds=dsDoel;
+    for(let i=0;i<14&&(isWeekendStr(ds)||feestdagOp(ds));i++)ds=shiftDate(ds,1);
+    if(ds!==dsDoel&&(block||pid))toast.info(`Niet in het weekend ingepland: verplaatst naar ${fmtDate(ds)}.`);
     if(block){
       if(block.employeeId===empId&&block.date===ds)return;
       if(!canAct(block.projectId,block.employeeId)||!visEmpIds.has(empId)){if(block.projectId)toast.error(FILTER_MSG);return;}
