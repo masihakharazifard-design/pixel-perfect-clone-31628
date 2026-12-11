@@ -8,7 +8,7 @@ import FeedbackBalk from "@/components/feedback-balk";
 import { type WerkbonDag } from "@/lib/werkbon";
 import { stuurWerkbon } from "@/lib/werkbon.functions";
 import { toast } from "sonner";
-import { loadAll, upsertRow, upsertRows, deleteRow, deleteRows, loadProjectMetaBatch, listProjectDocuments, savePlanningRows, setProjectStatusDb, patchSettings, saveProjectMeta, verplaatsWerkgegevens, EMPTY_META, type ProjectMeta } from "@/lib/store";
+import { loadAll, upsertRow, upsertRows, deleteRow, deleteRows, loadProjectMetaBatch, projectenMetDocumenten, savePlanningRows, setProjectStatusDb, patchSettings, saveProjectMeta, verplaatsWerkgegevens, EMPTY_META, type ProjectMeta } from "@/lib/store";
 import { DEMO_MODE } from "@/lib/demo-mode";
 import { toDateStr } from "@/lib/werkdagen";
 import { useAuth } from "@/components/auth-gate";
@@ -237,9 +237,10 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
         (await loadProjectMetaBatch(b)).forEach((v,k)=>meta.set(k,v));
         (await listTakenForProjects(b)).forEach((v,k)=>taken.set(k,v));
       }
-      for(const b of blokken(alleIds,10)){
-        const r=await Promise.all(b.map(id=>listProjectDocuments(id).then(d=>d.length>0).catch(()=>true)));
-        r.forEach((heeft,i)=>{if(heeft)docs.add(b[i]);});
+      // Documenten: één query per 150 werken (was: één per werk, dat liep bij veel dubbele werken vast)
+      for(const b of blokken(alleIds,150)){
+        try{(await projectenMetDocumenten(b)).forEach(id=>docs.add(id));}
+        catch{b.forEach(id=>docs.add(id));} // bij twijfel: eigen gegevens aannemen, dus verhuizen i.p.v. kwijtraken
       }
       const heeftEigen=(id:string)=>{
         const m=meta.get(id);

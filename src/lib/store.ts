@@ -112,6 +112,9 @@ export async function loadGeschiedenis(opties?: GeschiedenisOpties): Promise<Ges
   return (await impl()).loadGeschiedenis(opties);
 }
 
+export async function projectenMetDocumenten(ids: string[]): Promise<Set<string>> {
+  return (await impl()).projectenMetDocumenten(ids);
+}
 export async function listProjectDocuments(projectId: string): Promise<ProjectDocument[]> {
   return (await impl()).listProjectDocuments(projectId);
 }

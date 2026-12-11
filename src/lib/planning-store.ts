@@ -234,6 +234,16 @@ export async function saveProjectMeta(projectId: string, meta: ProjectMeta): Pro
 // ===== Documenten per werk (echte bestandsopslag) =====
 const DOC_BUCKET = "project-documents";
 
+/** Welke van deze werken hebben documenten? Eén query voor een hele reeks werken. */
+export async function projectenMetDocumenten(ids: string[]): Promise<Set<string>> {
+  const uit = new Set<string>();
+  if (!ids.length) return uit;
+  const { data, error } = await supabase.from("project_documents").select("project_id").in("project_id", ids);
+  if (error) throw error;
+  (data ?? []).forEach((r: { project_id: string }) => uit.add(r.project_id));
+  return uit;
+}
+
 export async function listProjectDocuments(projectId: string): Promise<ProjectDocument[]> {
   const { data, error } = await supabase
     .from("project_documents")

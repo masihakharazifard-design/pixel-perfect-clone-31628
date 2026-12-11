@@ -361,6 +361,10 @@ export async function loadGeschiedenis(opties: GeschiedenisOpties = {}): Promise
 
 const DEMO_DOC_MSG = "Documentupload is niet beschikbaar in de demo-omgeving.";
 
+export async function projectenMetDocumenten(_ids: string[]): Promise<Set<string>> {
+  return new Set();
+}
+
 export async function listProjectDocuments(_projectId: string): Promise<ProjectDocument[]> {
   return [];
 }
