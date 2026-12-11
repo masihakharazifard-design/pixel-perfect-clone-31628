@@ -24,6 +24,7 @@ import { ProjectForm, ProjectDetail } from "@/components/planning/werk";
 import { EmployeeForm, NAV_ITEMS, PLANNER_NAV_ITEMS, ADMIN_NAV_ITEMS, Sidebar, MobileTopBar, Dashboard, projStraat, projPlaatsObj, NotitieNaVerslepen, ProjectenView } from "@/components/planning/schermen";
 import { AgendaView } from "@/components/planning/agenda";
 import { AbsenceDraft, PersoneelsplanningView, PlanEmployeeModal } from "@/components/planning/personeelsplanning";
+import { ProjectleidersView } from "@/components/planning/projectleiders-view";
 import { NotitiesView, MedewerkersView, InstellingenView, diffSettings } from "@/components/planning/beheer";
 
 // ===== APP =====
@@ -742,6 +743,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
           {nav==="personeelsplanning"&&<PersoneelsplanningView employees={employees} availability={avail} settings={settings} onSaveSettings={handleSaveSettings} onSavePlanning={savePlanning} onSaveManyPlanning={savePlanningMany} onResizePlanning={savePlanningResize} onDeletePlanning={deletePlanning} onSaveAbsence={saveAbsence} onDeleteAbsence={deleteAbsence} onOpenProject={openDetailProject} onVacImport={()=>setShowVacImport(true)}/>}
           {nav==="uren"&&<UrenView employees={employees} availability={avail} werkNaam={werkLabel} zoekWerken={q=>searchIndexedProjects(q,8).map(p=>({id:p.id,label:werkLabel(p.id)}))}/>}
           {nav==="medewerkers"&&<MedewerkersView employees={employees} onAdd={()=>{setEditEmployee({});setIsNewEmployee(true);}} onEdit={e=>{setEditEmployee(e);setIsNewEmployee(false);}} onDelete={deleteEmployee} onVacImport={()=>setShowVacImport(true)} onAlsSchilder={onAlsSchilder}/>}
+          {nav==="projectleiders"&&<ProjectleidersView projects={viewProjects} employees={employees} availability={avail} laatsteImport={settings.laatsteImport} onOpenProject={openDetailProject} onPlan={magPlannen?p=>setSnelPlannen(p):undefined}/>}
           {nav==="notities"&&<NotitiesView/>}
           {nav==="facturatie"&&mijnRechten.facturatie&&<FacturatieView provider={facturatieProvider} accentOf={facturatieAccent} statusClassOf={facturatieStatusClass} dataVersion={facturatieDataVersion} plOpties={facturatiePls} onOpenProject={id=>{const p=getIndexedProject(id);if(p)openDetailProject(p);}}/>}
           {nav==="instellingen"&&<InstellingenView settings={settings} onSave={handleSaveSettings} projects={projects} employees={employees}/>}

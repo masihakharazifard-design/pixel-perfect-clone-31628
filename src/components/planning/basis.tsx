@@ -21,7 +21,7 @@ export const GebruikersbeheerView = lazy(laadOfHerlaad(() => import("@/component
 export const TakenTab=lazy(laadOfHerlaad(()=>import("@/components/taken-tab").then(m=>({default:m.TakenTab}))));
 
 // ===== TYPES =====
-export type Nav = "dashboard"|"projecten"|"agenda"|"personeelsplanning"|"uren"|"medewerkers"|"notities"|"facturatie"|"instellingen"|"geschiedenis"|"gebruikers";
+export type Nav = "dashboard"|"projecten"|"agenda"|"personeelsplanning"|"uren"|"medewerkers"|"notities"|"facturatie"|"instellingen"|"geschiedenis"|"gebruikers"|"projectleiders";
 export type Afdeling = "Stoffering"|"Schilderwerk"|"Zonwering";
 export type ProjectStatus = "Offerte"|"Bevestigd"|"In uitvoering"|"Afgerond"|"Gefactureerd";
 export type AvailStatus = "Beschikbaar"|"Ingepland"|"Bezet"|"Gereserveerd"|"Niet beschikbaar"|"Vakantie"|"Ziek"|"Vrij";

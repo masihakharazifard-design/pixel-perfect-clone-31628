@@ -1,6 +1,6 @@
 // Onderdeel van de planning-app (uit planning-app.tsx gehaald om het overzichtelijk te houden).
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { CalendarDays, Settings, ChevronLeft, ChevronRight, Plus, Trash2, Check, ChevronDown, Filter, AlertTriangle, Star, Table2, Palette, ChevronUp, GripVertical } from "lucide-react";
+import { CloudRain, CalendarDays, Settings, ChevronLeft, ChevronRight, Plus, Trash2, Check, ChevronDown, Filter, AlertTriangle, Star, Table2, Palette, ChevronUp, GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import { feestdagOp } from "@/lib/feestdagen";
 import { toDateStr, shiftDate, weekdayIdx, isWeekendStr } from "@/lib/werkdagen";
@@ -9,7 +9,8 @@ import { useProjectIndexVersion } from "@/lib/project-index";
 import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { createIndexOpenProjectsProvider, type OpenProjectsProvider } from "@/lib/open-projects";
 import { OpenProjectsPanel } from "@/components/open-projects-panel";
-import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal } from "./basis";
+import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal, werkPlaats } from "./basis";
+import { weerVoor } from "@/components/weer-advies";
 import { vraagNotitie } from "./schermen";
 
 // ===== MEDEWERKER INPLANNEN =====
@@ -26,16 +27,36 @@ export function EmployeePicker({employees,value,onChange}:{employees:Employee[];
     </div>
   </div>;
 }
-export function MultiEmployeePicker({employees,values,onChange}:{employees:Employee[];values:string[];onChange:(ids:string[])=>void}){
+export function MultiEmployeePicker({employees,values,onChange,isVrij,afdelingen=[],regio=""}:{employees:Employee[];values:string[];onChange:(ids:string[])=>void;
+  /** Is de medewerker op alle gekozen dagen vrij (niet afwezig en niet al ingepland)? */
+  isVrij?:(id:string)=>boolean;
+  /** Afdeling(en) en regio van het gekozen werk, voor de snelfilters */
+  afdelingen?:string[];regio?:string;}){
   const [q,setQ]=useState("");
+  const [alleenVrij,setAlleenVrij]=useState(false);
+  const [zelfdeAfd,setZelfdeAfd]=useState(false);
+  const [zelfdeRegio,setZelfdeRegio]=useState(false);
   const selected=new Set(values);
   const list=useMemo(()=>{
     const s=q.trim().toLowerCase();
-    return (s?employees.filter(e=>e.naam.toLowerCase().includes(s)||String(e.functie).toLowerCase().includes(s)):employees).slice(0,100);
-  },[q,employees]);
+    return employees.filter(e=>
+      (!s||e.naam.toLowerCase().includes(s)||String(e.functie).toLowerCase().includes(s))
+      &&(!alleenVrij||!isVrij||isVrij(e.id)||selected.has(e.id))
+      &&(!zelfdeAfd||!afdelingen.length||afdelingen.includes(e.afdeling)||selected.has(e.id))
+      &&(!zelfdeRegio||!regio||e.regio===regio||selected.has(e.id))
+    ).slice(0,100);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[q,employees,alleenVrij,zelfdeAfd,zelfdeRegio,isVrij,afdelingen.join("|"),regio,values.join("|")]);
+  const chip=(aan:boolean,zet:(v:boolean)=>void,label:string)=><button type="button" onClick={()=>zet(!aan)} aria-pressed={aan}
+    className={`px-2.5 py-1 rounded-full text-xs border ${aan?"bg-[#1E3A7B] text-white border-[#1E3A7B] font-semibold":"bg-white text-[#23272F] border-[rgba(15,23,42,0.15)] hover:bg-[#F2F4F7]"}`}>{label}</button>;
   const toggle=(id:string)=>onChange(selected.has(id)?values.filter(x=>x!==id):[...values,id]);
   return <div className="space-y-2 sm:col-span-2">
     <Input label="Medewerkers" value={q} onChange={setQ} placeholder="Zoek één of meer medewerkers..."/>
+    {(isVrij||afdelingen.length>0||regio)&&<div className="flex gap-1.5 flex-wrap">
+      {isVrij&&chip(alleenVrij,setAlleenVrij,"Alleen wie vrij is")}
+      {afdelingen.length>0&&chip(zelfdeAfd,setZelfdeAfd,`Afdeling ${afdelingen.join("/")}`)}
+      {regio&&chip(zelfdeRegio,setZelfdeRegio,`Regio ${regio}`)}
+    </div>}
     <p className="text-xs text-[#5F6673]">{values.length===0?"Nog niemand gekozen":<>Gekozen: <b className="text-[#23272F]">{values.map(id=>employees.find(e=>e.id===id)?.naam).filter(Boolean).join(", ")}</b></>}</p>
     <div className="max-h-52 overflow-y-auto border border-[rgba(15,23,42,0.1)] rounded-[10px] divide-y divide-[rgba(15,23,42,0.06)]">
       {list.map(e=>{const isSelected=selected.has(e.id);return <button type="button" key={e.id} onClick={()=>toggle(e.id)}
@@ -109,6 +130,11 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
     return zonderFeest.length?zonderFeest:basis;
   },[allDays,inclWeekend]);
   const chosenEmployeeIds=multiEmployeeSelect?empIds:(emp?[emp]:[]);
+  // Vrij = op elke gekozen dag niet afwezig en niet al op (ander) werk ingepland in deze tijd
+  const isVrijOpDagen=useCallback((id:string)=>days.length>0&&days.every(d=>
+    !isGeblokkeerd(availability,id,d,st,et,editId?[editId]:[])
+    &&!availability.some(a=>a.employeeId===id&&a.date===d&&a.status==="Ingepland"&&a.id!==editId&&overlaps(st,et,a.startTime,a.endTime))
+  ),[days,availability,st,et,editId]);
   // Staat de medewerker op die dag al op ditzelfde werk in dit tijdvak? Dan wordt die dag overgeslagen (geen dubbele regel).
   const alreadyOn=useCallback((employeeId:string,day:string)=>!!sel&&availability.some(a=>a.id!==editId&&a.employeeId===employeeId&&a.date===day
     &&a.projectId===sel.id&&a.status==="Ingepland"&&overlaps(st,et,a.startTime,a.endTime)),[sel,availability,editId,st,et]);
@@ -150,7 +176,8 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
   return <Modal title={multiEmployeeSelect?"Medewerker(s) inplannen":"Medewerker inplannen"} onClose={onClose} width="max-w-2xl">
     <div className="p-4 md:p-6 space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {multiEmployeeSelect?<MultiEmployeePicker employees={employees} values={empIds} onChange={setEmpIds}/>
+        {multiEmployeeSelect?<MultiEmployeePicker employees={employees} values={empIds} onChange={setEmpIds} isVrij={isVrijOpDagen}
+          afdelingen={sel?getAllAfds(sel):[]} regio={sel?regioVan(sel):""}/>
           :empId?<Select label="Medewerker" value={emp} onChange={setEmp} options={employees.map(e=>({value:e.id,label:e.naam}))}/>
           :<EmployeePicker employees={employees} value={emp} onChange={setEmp}/>}
         <div className={multi?"grid grid-cols-2 gap-2":""}>
@@ -1221,6 +1248,29 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   },[plFilter,regioFilter,avIdx,visibleDateStrings,visProj,employees]);
   // Regiofilter zonder projectleiderfilter: ook medewerkers die zelf in die regio werken
   const shownEmp=plEmpIds?visEmp.filter(e=>plEmpIds.has(e.id)||(!plFilter&&!!regioFilter&&e.regio===regioFilter)):visEmp;
+  // ===== Regen bij schilderwerk =====
+  // Voor schilderwerk in de komende 14 dagen: regenverwachting op de plaats van het werk (Open-Meteo, 1 uur gecachet)
+  const [regenDagen,setRegenDagen]=useState<Map<string,Set<string>>>(()=>new Map());
+  const regenPlaatsen=useMemo(()=>{
+    const s=new Set<string>();const max=shiftDate(TODAY_STR,13);
+    planRows(avIdx.forDates(visibleDateStrings)).forEach(a=>{
+      if(a.date<TODAY_STR||a.date>max)return;
+      const p=visProj(a.projectId);if(p&&isSchilderwerk(p)){const pl=werkPlaats(p);if(pl)s.add(pl);}
+    });
+    return [...s].sort().slice(0,40);
+  },[avIdx,visibleDateStrings,visProj]);
+  useEffect(()=>{
+    let weg=false;
+    void Promise.all(regenPlaatsen.map(async pl=>[pl,await weerVoor(pl)] as const)).then(res=>{
+      if(weg)return;
+      const m=new Map<string,Set<string>>();
+      res.forEach(([pl,w])=>{if(w)m.set(pl,new Set(w.dagen.filter(d=>d.regen).map(d=>d.datum)));});
+      setRegenDagen(m);
+    });
+    return()=>{weg=true;};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[regenPlaatsen.join("|")]);
+  const regentBij=(p:Project,ds:string)=>isSchilderwerk(p)&&!!regenDagen.get(werkPlaats(p))?.has(ds);
 
   // ===== Doorlopende meerdaagse balken =====
   // Alleen regels met hetzelfde reeksId (of aantoonbaar dezelfde doortrekactie) worden
@@ -1486,6 +1536,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
                   onClick={ev=>{ev.stopPropagation();if(kopie){void dropOnCell(e.id,ds,kopie);return;}if(klikTimer.current)clearTimeout(klikTimer.current);klikTimer.current=setTimeout(()=>{klikTimer.current=null;onOpenProject(proj);},250);}}
                   onDoubleClick={ev=>{ev.stopPropagation();if(klikTimer.current){clearTimeout(klikTimer.current);klikTimer.current=null;}openEditPlan(row);}} className={`mm-planblok text-white px-1 text-[10px] font-medium hover:opacity-80 transition-opacity w-full text-left cursor-grab active:cursor-grabbing ${dragBlock?.id===row.id?"opacity-50":""}`} style={{...blockStyle(row,proj),borderTopLeftRadius:seg.prev?0:4,borderBottomLeftRadius:seg.prev?0:4,borderTopRightRadius:seg.next?0:4,borderBottomRightRadius:seg.next?0:4}} title={blockTitle(row,proj)}>
                     {row.isFirstOfDay&&!seg.prev&&<Star className="w-2.5 h-2.5 flex-shrink-0 mb-0.5" fill="currentColor"/>}
+                    {regentBij(proj,row.date)&&<CloudRain className="w-3 h-3 flex-shrink-0 mb-0.5" aria-label="Regen verwacht" role="img"><title>Regen verwacht in {werkPlaats(proj)}</title></CloudRain>}
                     <span className="min-w-0" style={TWO_LINES}>{seg.prev?"\u00A0":(proj.projectnaam||proj.werknummer||"")}</span>
                   </button>
 

@@ -43,7 +43,7 @@ export function EmployeeForm({initial,onSave,onCancel}:{initial:Partial<Employee
 // ===== SIDEBAR =====
 export const NAV_ITEMS:[Nav,React.ElementType,string][]=[
   ["dashboard",LayoutDashboard,"Dashboard"],["projecten",FolderOpen,"Werken"],
-  ["agenda",CalendarDays,"Agenda"],["personeelsplanning",Users,"Personeelsplanning"],
+  ["agenda",CalendarDays,"Agenda"],["personeelsplanning",Users,"Personeelsplanning"],["projectleiders",UserCheck,"Projectleiders"],
   ["uren",Clock,"Uren"],["medewerkers",UserCircle,"Medewerkers"],["notities",MessageSquare,"Notities"],
   ["facturatie",Receipt,"Facturatie"],["instellingen",Settings,"Instellingen"],
 ];
@@ -111,7 +111,7 @@ export function Sidebar({active,onNav,mobileOpen,onMobileClose}:{active:Nav;onNa
   </>;
 }
 export function MobileTopBar({onOpenMenu,nav}:{onOpenMenu:()=>void;nav:Nav}){
-  const labels:Record<Nav,string>={dashboard:"Dashboard",projecten:"Werken",agenda:"Agenda",personeelsplanning:"Planning",uren:"Uren",medewerkers:"Medewerkers",notities:"Notities",facturatie:"Facturatie",instellingen:"Instellingen",geschiedenis:"Geschiedenis",gebruikers:"Gebruikersbeheer"};
+  const labels:Record<Nav,string>={dashboard:"Dashboard",projecten:"Werken",agenda:"Agenda",personeelsplanning:"Planning",uren:"Uren",medewerkers:"Medewerkers",notities:"Notities",facturatie:"Facturatie",instellingen:"Instellingen",geschiedenis:"Geschiedenis",gebruikers:"Gebruikersbeheer",projectleiders:"Projectleiders"};
   return <div className="md:hidden flex items-center gap-3 px-4 py-3 mm-topbalk flex-shrink-0 z-10">
     <button onClick={onOpenMenu} aria-label="Menu openen" className="p-1.5 rounded-[10px] text-[#5F6673] hover:text-[#23272F] hover:bg-[#F2F4F7] flex-shrink-0"><Menu className="w-5 h-5"/></button>
     <div className="flex items-center gap-2 flex-shrink-0">
