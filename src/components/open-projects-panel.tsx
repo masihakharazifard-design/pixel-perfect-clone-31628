@@ -48,6 +48,8 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
   const [vestiging, setVestiging] = useState("");
   const [afdeling, setAfdeling] = useState("");
   const [projectleider, setProjectleider] = useState("");
+  // Sorteren op werknummer: oud → nieuw of nieuw → oud (leeg = standaardvolgorde)
+  const [wnSort, setWnSort] = useState<"" | "asc" | "desc">("");
   const [items, setItems] = useState<P[]>([]);
   const [total, setTotal] = useState<number | undefined>(undefined);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -72,6 +74,17 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
     return () => { cancelled = true; };
   }, [openProjectsProvider, query, afdelingen, vestiging, afdeling, projectleider, projectVersion, planningVersion]);
 
+  const zichtbaar = useMemo(() => {
+    if (!wnSort) return items;
+    const nr = (p: P) => String((p as { werknummer?: string }).werknummer || "").trim();
+    return [...items].sort((a, b) => {
+      const x = nr(a), y = nr(b);
+      if (!x || !y) return x ? -1 : y ? 1 : 0;
+      const r = x.localeCompare(y, "nl", { numeric: true });
+      return wnSort === "asc" ? r : -r;
+    });
+  }, [items, wnSort]);
+
   const countLabel = total !== undefined
     ? `${total} werk${total !== 1 ? "en" : ""} · sleep naar een cel`
     : "sleep naar een cel";
@@ -95,6 +108,12 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
           <option value="">Alle projectleiders</option>
           {plOpties.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
+        <select value={wnSort} onChange={e => setWnSort(e.target.value as "" | "asc" | "desc")} aria-label="Sorteer op werknummer" title="Sorteer op werknummer"
+          className={`py-1.5 px-2 text-xs rounded-[10px] border focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${wnSort ? "border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]" : "border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
+          <option value="">Standaardvolgorde</option>
+          <option value="asc">Werknr. oud → nieuw</option>
+          <option value="desc">Werknr. nieuw → oud</option>
+        </select>
         <input value={zoek} onChange={e => setZoek(e.target.value)} placeholder="Zoek werk…"
           className="py-1.5 px-2.5 text-xs border border-[rgba(15,23,42,0.12)] rounded-[10px] text-[#23272F] bg-white focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50"/>
         <span className="text-xs text-[#5F6673]">{countLabel}</span>
@@ -103,7 +122,7 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
     {items.length === 0
       ? <p className="px-4 py-3 text-xs text-[#9AA1AD]">Geen werken met status O die nog ingepland moeten worden.</p>
       : <div className="divide-y divide-[rgba(15,23,42,0.05)] max-h-80 overflow-y-auto">
-        {items.map(p => {
+        {zichtbaar.map(p => {
           const row = getRowData(p);
           return <div key={p.id} draggable
             onDragStart={() => { setDragId(p.id); onDragStartProject(p.id); }}

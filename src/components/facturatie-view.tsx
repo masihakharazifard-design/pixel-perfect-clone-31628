@@ -240,7 +240,7 @@ export function FacturatieView({
             }}
             className="px-3 py-2 rounded-[10px] border border-[rgba(15,23,42,0.12)] text-sm bg-white text-[#23272F]"
           >
-            {sortDirection === "asc" ? "A→Z" : "Z→A"}
+            {sortField === "werknummer" ? (sortDirection === "asc" ? "Oud → nieuw" : "Nieuw → oud") : sortDirection === "asc" ? "A→Z" : "Z→A"}
           </button>
         </div>
       </div>
