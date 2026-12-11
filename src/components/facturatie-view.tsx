@@ -71,6 +71,7 @@ export function FacturatieView({
   statusClassOf,
   onOpenProject,
   dataVersion = 0,
+  plOpties = [],
 }: {
   provider: FacturatieProvider;
   accentOf: (afdeling: string) => string;
@@ -78,10 +79,13 @@ export function FacturatieView({
   onOpenProject?: (id: string) => void;
   /** Verandert alleen bij een echte projectdatawijziging. */
   dataVersion?: number;
+  /** Projectleiders om op te filteren (value = sleutel) */
+  plOpties?: { value: string; label: string }[];
 }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [projectleider, setProjectleider] = useState("");
   const [sortField, setSortField] = useState<FacturatieSortField>("werknummer");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [page, setPage] = useState(1);
@@ -117,6 +121,7 @@ export function FacturatieView({
         const res = await provider({
           search,
           status,
+          projectleider,
           sortField,
           sortDirection,
           offset: (page - 1) * FACTURATIE_PAGE_SIZE,
@@ -146,7 +151,7 @@ export function FacturatieView({
     return () => {
       cancelled = true;
     };
-  }, [provider, search, status, sortField, sortDirection, page, dataVersion]);
+  }, [provider, search, status, projectleider, sortField, sortDirection, page, dataVersion]);
 
   const pageCount = Math.max(1, Math.ceil(total / FACTURATIE_PAGE_SIZE));
   const curPage = Math.min(page, pageCount);
@@ -197,7 +202,23 @@ export function FacturatieView({
           placeholder="Zoek op werknummer, projectnaam, opdrachtgever..."
           className="flex-1 px-3 py-2 rounded-[10px] border border-[rgba(15,23,42,0.12)] text-sm bg-white focus:outline-none focus:border-[#1E3A7B]"
         />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={projectleider}
+            onChange={(e) => {
+              setProjectleider(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter op projectleider"
+            className={`px-3 py-2 rounded-[10px] border text-sm ${projectleider ? "border-[#1E3A7B] bg-[#EEF1F5] font-semibold text-[#23272F]" : "border-[rgba(15,23,42,0.12)] bg-white"}`}
+          >
+            <option value="">Alle projectleiders</option>
+            {plOpties.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
           <select
             value={sortField}
             onChange={(e) => {

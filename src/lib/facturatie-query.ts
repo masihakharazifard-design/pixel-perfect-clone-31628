@@ -16,6 +16,8 @@ export interface FacturatieItem {
   projectnaam: string;
   opdrachtgever: string;
   calculator: string;
+  /** Sleutel van de projectleider (één naam per persoon), voor het filter */
+  plKey?: string;
   afdeling: string;
   status: string;
 }
@@ -23,6 +25,8 @@ export interface FacturatieItem {
 export interface FacturatieQuery {
   search?: string;
   status?: string;
+  /** Alleen werken van deze projectleider (plKey) */
+  projectleider?: string;
   sortField?: FacturatieSortField;
   sortDirection?: SortDirection;
   offset?: number;
@@ -81,7 +85,7 @@ export function createIndexFacturatieProvider<P extends ProjectRecord>(
   let cacheKey = "";
   let cached: { rows: FacturatieItem[]; summary: FacturatieSummary } | null = null;
 
-  const build = (search: string, status: string, sortField: FacturatieSortField, dir: SortDirection) => {
+  const build = (search: string, status: string, projectleider: string, sortField: FacturatieSortField, dir: SortDirection) => {
     const rows: FacturatieItem[] = [];
     const perStatus: Record<string, number> = {};
     let gefactureerd = 0;
@@ -92,6 +96,7 @@ export function createIndexFacturatieProvider<P extends ProjectRecord>(
       if (status && String(p.status || "") !== status) continue;
       if (search && !opts.index.getProjectSearchText(id).includes(search)) continue;
       const item = opts.toItem(p);
+      if (projectleider && item.plKey !== projectleider) continue;
       rows.push(item);
       const st = item.status || "Onbekend";
       perStatus[st] = (perStatus[st] || 0) + 1;
@@ -110,15 +115,16 @@ export function createIndexFacturatieProvider<P extends ProjectRecord>(
   return async ({
     search = "",
     status = "",
+    projectleider = "",
     sortField = "werknummer",
     sortDirection = "asc",
     offset = 0,
     limit = FACTURATIE_PAGE_SIZE,
   }) => {
     const q = search.trim().toLowerCase();
-    const key = [opts.index.getVersion(), q, status, sortField, sortDirection].join("|");
+    const key = [opts.index.getVersion(), q, status, projectleider, sortField, sortDirection].join("|");
     if (key !== cacheKey || !cached) {
-      cached = build(q, status, sortField, sortDirection);
+      cached = build(q, status, projectleider, sortField, sortDirection);
       cacheKey = key;
     }
     const { rows, summary } = cached;

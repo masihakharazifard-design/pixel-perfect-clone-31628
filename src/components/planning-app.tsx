@@ -18,7 +18,7 @@ import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { FacturatieView } from "@/components/facturatie-view";
 import { createIndexFacturatieProvider, type FacturatieProvider } from "@/lib/facturatie-query";
 import { listTakenForProjects } from "@/lib/store";
-import { GebruikersbeheerView, Nav, Afdeling, ProjectStatus, Project, projectIndex, getIndexedProject, searchIndexedProjects, Employee, AvailEntry, setWerkdag, AppSettings, DEFAULT_DC, DC, verzachtOudeKleuren, DeptColorCtx, INIT_SETTINGS, SB, STATS, TODAY_STR, validDate, datePart, nid, setProjectleiderAliases, plName, getDatesInRange, getAllAfds, primaryAfd, projectPlans, werkEmpIds, planPeriod, buildProjectPlanRows, planningNaarPeriode, werkPlaats, werkLabel, Modal } from "@/components/planning/basis";
+import { GebruikersbeheerView, Nav, Afdeling, ProjectStatus, Project, projectIndex, getIndexedProject, searchIndexedProjects, Employee, AvailEntry, setWerkdag, AppSettings, DEFAULT_DC, DC, verzachtOudeKleuren, DeptColorCtx, INIT_SETTINGS, SB, STATS, TODAY_STR, validDate, datePart, nid, setProjectleiderAliases, plName, projectleiderKey, getDatesInRange, getAllAfds, primaryAfd, projectPlans, werkEmpIds, planPeriod, buildProjectPlanRows, planningNaarPeriode, werkPlaats, werkLabel, Modal } from "@/components/planning/basis";
 import { VacationImportModal } from "@/components/planning/importeren";
 import { ProjectForm, ProjectDetail } from "@/components/planning/werk";
 import { EmployeeForm, NAV_ITEMS, PLANNER_NAV_ITEMS, ADMIN_NAV_ITEMS, Sidebar, MobileTopBar, Dashboard, projStraat, projPlaatsObj, NotitieNaVerslepen, ProjectenView } from "@/components/planning/schermen";
@@ -385,15 +385,19 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
   // ===== Facturatie =====
   // Querygebaseerd: filters + sortering globaal in de querylaag, daarna pas 50 rijen.
   // Facturatie krijgt nooit de volledige projectenlijst als prop.
+  const employeesRef=useRef(employees);employeesRef.current=employees;
   const facturatieProvider=useMemo<FacturatieProvider>(()=>createIndexFacturatieProvider<Project>({
     index:projectIndex,
     toItem:p=>({
       id:p.id,werknummer:p.werknummer||"",projectnr:p.projectnr||"",
       projectnaam:p.projectnaam||"",opdrachtgever:p.opdrachtgever||"",
-      calculator:p.projectleider||"",afdeling:getAllAfds(p as Project)[0],status:p.status||"",
+      calculator:plName(p as Project,employeesRef.current)||p.projectleider||"",plKey:projectleiderKey(p as Project,employeesRef.current),afdeling:getAllAfds(p as Project)[0],status:p.status||"",
     }),
-  }),[]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }),[employees]);
   const facturatieDataVersion=useProjectIndexVersion(projectIndex);
+  // Projectleiders voor het facturatiefilter: één naam per persoon
+  const facturatiePls=useMemo(()=>{const m=new Map<string,string>();projects.forEach(p=>{const k=projectleiderKey(p,employees);if(k&&!m.has(k))m.set(k,plName(p,employees));});return [...m].map(([value,label])=>({value,label})).sort((a,b)=>a.label.localeCompare(b.label,"nl"));},[projects,employees]);
   const facturatieAccent=useCallback((afd:string)=>(settings.deptColors[afd as Afdeling]||DEFAULT_DC.Stoffering).bg,[settings.deptColors]);
   const facturatieStatusClass=useCallback((st:string)=>SB[st as ProjectStatus]||"bg-[#EEF0F3] text-[#5A5248]",[]);
 
@@ -719,7 +723,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
           {nav==="uren"&&<UrenView employees={employees} availability={avail} werkNaam={werkLabel} zoekWerken={q=>searchIndexedProjects(q,8).map(p=>({id:p.id,label:werkLabel(p.id)}))}/>}
           {nav==="medewerkers"&&<MedewerkersView employees={employees} onAdd={()=>{setEditEmployee({});setIsNewEmployee(true);}} onEdit={e=>{setEditEmployee(e);setIsNewEmployee(false);}} onDelete={deleteEmployee} onVacImport={()=>setShowVacImport(true)} onAlsSchilder={onAlsSchilder}/>}
           {nav==="notities"&&<NotitiesView/>}
-          {nav==="facturatie"&&mijnRechten.facturatie&&<FacturatieView provider={facturatieProvider} accentOf={facturatieAccent} statusClassOf={facturatieStatusClass} dataVersion={facturatieDataVersion} onOpenProject={id=>{const p=getIndexedProject(id);if(p)openDetailProject(p);}}/>}
+          {nav==="facturatie"&&mijnRechten.facturatie&&<FacturatieView provider={facturatieProvider} accentOf={facturatieAccent} statusClassOf={facturatieStatusClass} dataVersion={facturatieDataVersion} plOpties={facturatiePls} onOpenProject={id=>{const p=getIndexedProject(id);if(p)openDetailProject(p);}}/>}
           {nav==="instellingen"&&<InstellingenView settings={settings} onSave={handleSaveSettings} projects={projects} employees={employees}/>}
           {nav==="geschiedenis"&&<GeschiedenisView projects={projects} employees={employees} onOpenProject={id=>{const p=getIndexedProject(id);if(p)openDetailProject(p);}}/>}
           {nav==="gebruikers"&&<Suspense fallback={<div className="p-6 text-sm text-[#5F6673]">Laden…</div>}><GebruikersbeheerView/></Suspense>}
@@ -730,7 +734,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
           <ProjectForm initial={editProject} employees={employees} projects={projects} availability={avail} onSave={saveProject} onCancel={()=>{setEditProject(null);setIsNewProject(false);}}/>
         </Modal>
       )}
-      {detailProject&&<ProjectDetail project={viewProjects.find(p=>p.id===detailProject.id)||detailProject} employees={employees} allProjects={projects} availability={avail} teamColors={settings.teamColors||{}} badgeColors={settings.badgeColors||{}} projectColors={settings.projectColors||{}} onEdit={()=>openEditProject(viewProjects.find(p=>p.id===detailProject.id)||detailProject)} onDelete={deleteProject} onClose={()=>setDetailProject(null)} onAddEmployees={savePlanningMany} onSaveWerkplan={a=>updateProject(detailProject.id,{werkplan:a as Record<string,unknown>})}/>}
+      {detailProject&&<ProjectDetail project={viewProjects.find(p=>p.id===detailProject.id)||detailProject} employees={employees} allProjects={projects} availability={avail} teamColors={settings.teamColors||{}} badgeColors={settings.badgeColors||{}} projectColors={settings.projectColors||{}} onEdit={()=>openEditProject(viewProjects.find(p=>p.id===detailProject.id)||detailProject)} onDelete={deleteProject} onClose={()=>setDetailProject(null)} onAddEmployees={savePlanningMany} onSaveWerkplan={a=>updateProject(detailProject.id,{werkplan:a as Record<string,unknown>})} onSaveVoortgang={u=>updateProject(detailProject.id,u)}/>}
       {(isNewEmployee||editEmployee)&&editEmployee!==null&&(
         <Modal title={isNewEmployee?"Nieuwe medewerker":"Medewerker bewerken"} onClose={()=>{setEditEmployee(null);setIsNewEmployee(false);}}>
           <EmployeeForm initial={editEmployee} onSave={saveEmployee} onCancel={()=>{setEditEmployee(null);setIsNewEmployee(false);}}/>

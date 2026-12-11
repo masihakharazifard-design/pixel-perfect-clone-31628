@@ -44,6 +44,10 @@ export interface Project {
   werkplan?:Record<string,unknown>;
   /** Alleen voor agendablokken: dit project staat die dag als eerste uit te voeren. */
   eersteVanDag?:boolean;
+  /** Hoeveel van het werk (van de aanneemsom) klaar is, 0–100 */
+  gereedPct?:number;
+  /** Aanneemsom in euro (optioneel), om het gereed-percentage in geld te tonen */
+  aanneemsom?:number;
 }
 // ===== CENTRALE PROJECTINDEX =====
 // Eén gedeelde index voor de hele app: O(1) lookups op id/werknummer en een vooraf
@@ -699,6 +703,21 @@ export function Input({label,value,onChange,type="text",placeholder="",required=
   </div>;
 }
 // Plaats van het werkadres (voor het weer)
+/** Volledig werkadres (straat + plaats) voor kaartlinks */
+export function werkAdres(p?:Project|null):string{
+  return [p?.straatObject||p?.adres,p?.plaatsObject||p?.plaats].map(x=>String(x||"").trim()).filter(Boolean).join(", ");
+}
+export const mapsLink=(adres:string)=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adres)}`;
+/** Hoeveel % van de ingeplande werkdagen van dit werk vandaag voorbij is (0–100); null zonder planning of datums */
+export function geplandPct(p:Project,av:AvailEntry[],vandaag:string):number|null{
+  const dagen=[...new Set(av.filter(a=>a.projectId===p.id&&a.status==="Ingepland").map(a=>a.date))].sort();
+  if(dagen.length)return Math.round(100*dagen.filter(d=>d<=vandaag).length/dagen.length);
+  if(!validDate(p.startdatum)||!validDate(p.afloopdatum))return null;
+  const s=datePart(p.startdatum),e=datePart(p.afloopdatum);
+  if(vandaag<s)return 0;if(vandaag>=e)return 100;
+  const ms=(x:string)=>new Date(x+"T12:00").getTime();
+  return Math.round(100*(ms(vandaag)-ms(s)+86400000)/(ms(e)-ms(s)+86400000));
+}
 export function werkPlaats(p?:Project|null):string{
   return String(p?.plaatsObject||p?.plaats||"").trim();
 }

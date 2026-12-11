@@ -219,6 +219,15 @@ export function maakWerkplanPdf(werken: WerkplanWerk[], logo?: string): Blob {
     rij([["Aantal woningen/objecten", werk.aantalObjecten || ""]]);
     rij([["Ruimte(s)", werk.ruimtes || ""]], 11);
     rij([["Werkadres", werk.werkadres || ""]]);
+    // Klikbare link naar Google Maps voor het werkadres
+    if (werk.werkadres?.trim()) {
+      const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(werk.werkadres.trim())}`;
+      ruimte(5);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(30, 58, 123);
+      doc.textWithLink("Open het werkadres in Google Maps", M, y + 1, { url });
+      doc.setTextColor(0, 0, 0);
+      y += 5;
+    }
     rij([["Inkoopordernummer", werk.inkoopordernummer || ""]], 10);
 
     vak("Omschrijving werkzaamheden:", 42, undefined, werk.omschrijving);

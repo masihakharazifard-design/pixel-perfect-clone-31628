@@ -1,6 +1,6 @@
 // Onderdeel van de planning-app (uit planning-app.tsx gehaald om het overzichtelijk te houden).
 import { useState, useRef, useEffect, useMemo, Suspense } from "react";
-import { Plus, Pencil, Trash2, X, FileText, Check, Upload, Star, Clock, FileDown } from "lucide-react";
+import { Plus, Pencil, Trash2, X, FileText, Check, Upload, Star, Clock, FileDown, MapPin } from "lucide-react";
 import { GeschiedenisLijst } from "@/components/geschiedenis-view";
 import { WeerStrook } from "@/components/weer-advies";
 import { werkbonVoorWerk } from "@/lib/werkplan-gegevens";
@@ -13,9 +13,50 @@ import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { FacturatieTermijnen } from "@/components/facturatie-termijnen";
 import { listTaken, listTakenForProjects } from "@/lib/store";
 import { openGanttPrint, type GanttProject } from "@/lib/gantt-print";
-import { TakenTab, Afdeling, ProjectStatus, Project, Employee, AvailEntry, WORKDAY_START, useDC, AFDS, STATS, TODAY_STR, validDate, fmtDate, fmtTime, datePart, timePart, combineLocalDT, nid, nextWN, plName, getAllAfds, werkIdsVan, werkEmpIds, benodigd, planStatusOf, PLAN_STATUS_LABEL, werkAfdKleur, getProjectAssignedEmployees, badgeStyle, DeptBadge, DeptBadges, StatusBadge, Btn, Input, werkPlaats, regioVan, REGIOS, Select, Textarea, Modal, ConfirmModal } from "./basis";
+import { TakenTab, Afdeling, ProjectStatus, Project, Employee, AvailEntry, WORKDAY_START, useDC, AFDS, STATS, TODAY_STR, validDate, fmtDate, fmtTime, datePart, timePart, combineLocalDT, nid, nextWN, plName, getAllAfds, werkIdsVan, werkEmpIds, benodigd, planStatusOf, PLAN_STATUS_LABEL, werkAfdKleur, getProjectAssignedEmployees, badgeStyle, DeptBadge, DeptBadges, StatusBadge, Btn, Input, werkPlaats, werkAdres, mapsLink, geplandPct, regioVan, REGIOS, Select, Textarea, Modal, ConfirmModal } from "./basis";
 import { magGeschiedenis } from "./schermen";
 import { PlanEmployeeModal } from "./personeelsplanning";
+
+// ===== VOORTGANG =====
+// Gereed-percentage (van de aanneemsom) naast hoe ver de planning is: zo zie je direct of het werk achterloopt.
+function VoortgangBlok({project,availability,onSave}:{project:Project;availability:AvailEntry[];onSave?:(u:{gereedPct?:number;aanneemsom?:number})=>Promise<void>|void}){
+  const [pct,setPct]=useState(project.gereedPct??0);
+  const [som,setSom]=useState(project.aanneemsom?String(project.aanneemsom):"");
+  useEffect(()=>{setPct(project.gereedPct??0);},[project.id,project.gereedPct]);
+  useEffect(()=>{setSom(project.aanneemsom?String(project.aanneemsom):"");},[project.id,project.aanneemsom]);
+  const gepland=geplandPct(project,availability,TODAY_STR);
+  const verschil=gepland===null?null:pct-gepland;
+  const oordeel=verschil===null?null:verschil>=-5?{t:"Loopt volgens planning",c:"bg-[#D9F4E5] text-[#16794A]"}:verschil>=-20?{t:`Loopt iets achter (${-verschil}%)`,c:"bg-[#FDEFD3] text-[#8A5300]"}:{t:`Loopt achter (${-verschil}%)`,c:"bg-[#FCE1DC] text-[#A42A1E]"};
+  const bedrag=Number(String(som).replace(/\./g,"").replace(",","."));
+  const euro=(n:number)=>n.toLocaleString("nl-NL",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+  const bewaar=(u:{gereedPct?:number;aanneemsom?:number})=>{void onSave?.(u);};
+  return <div className="p-4 bg-[#F2F4F7] rounded-md space-y-3">
+    <div className="flex justify-between items-center gap-2 flex-wrap text-sm">
+      <span className="text-[#5F6673]">Voortgang <span className="text-[#23272F] font-semibold">· {project.status}</span></span>
+      {oordeel&&<span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${oordeel.c}`}>{oordeel.t}</span>}
+    </div>
+    <div className="space-y-1">
+      <div className="flex justify-between text-xs"><span className="text-[#5F6673]">Gereed (van de aanneemsom)</span><span className="font-semibold text-[#23272F]">{pct}%{bedrag>0?` · ${euro(bedrag*pct/100)} van ${euro(bedrag)}`:""}</span></div>
+      <div className="relative h-3 bg-white rounded-full overflow-hidden">
+        <div className="h-full rounded-full bg-[#1E3A7B] transition-all" style={{width:`${pct}%`}}/>
+        {gepland!==null&&<div className="absolute top-0 h-full w-0.5 bg-[#E0402F]" style={{left:`calc(${gepland}% - 1px)`}} title={`Volgens planning: ${gepland}%`}/>}
+      </div>
+      {gepland!==null&&<p className="text-[11px] text-[#5F6673]"><span className="inline-block w-2 h-2 bg-[#E0402F] rounded-sm mr-1 align-middle"/>Volgens planning zou het werk nu op {gepland}% moeten staan.</p>}
+    </div>
+    {onSave?<div className="flex items-end gap-3 flex-wrap">
+      <label className="flex-1 min-w-[12rem] text-xs text-[#5F6673]">Gereed instellen
+        <input type="range" min={0} max={100} step={5} value={pct} aria-label="Gereed in procenten"
+          onChange={e=>setPct(Number(e.target.value))} onPointerUp={()=>bewaar({gereedPct:pct})} onKeyUp={()=>bewaar({gereedPct:pct})}
+          className="w-full accent-[#1E3A7B]"/>
+      </label>
+      <label className="text-xs text-[#5F6673]">Aanneemsom (€)
+        <input value={som} onChange={e=>setSom(e.target.value)} inputMode="decimal" placeholder="bijv. 12500"
+          onBlur={()=>{const n=Number(String(som).replace(/\./g,"").replace(",","."));bewaar({aanneemsom:Number.isFinite(n)&&n>0?n:undefined});}}
+          className="block w-32 mt-0.5 px-2 py-1.5 text-sm rounded-[8px] border border-[rgba(15,23,42,0.12)] bg-white text-[#23272F]"/>
+      </label>
+    </div>:null}
+  </div>;
+}
 
 // ===== PROJECT FORM =====
 export function ProjectForm({initial,employees,projects,availability,onSave,onCancel}:{
@@ -205,10 +246,11 @@ export async function printKlantPlanning(project:Project,allProjects:Project[],e
 }
 
 export type ProjTab="overzicht"|"opmerkingen"|"taken"|"planning"|"medewerkers"|"documenten"|"facturatie"|"notities"|"geschiedenis";
-export function ProjectDetail({project,employees,allProjects=[],availability=[],teamColors={},badgeColors={},projectColors={},onEdit,onDelete,onClose,onAddEmployees,onSaveWerkplan}:{
+export function ProjectDetail({project,employees,allProjects=[],availability=[],teamColors={},badgeColors={},projectColors={},onEdit,onDelete,onClose,onAddEmployees,onSaveWerkplan,onSaveVoortgang}:{
   project:Project;employees:Employee[];allProjects?:Project[];availability?:AvailEntry[];teamColors?:Record<string,string>;badgeColors?:Record<string,string>;projectColors?:Record<string,string>;
   onEdit:()=>void;onDelete:(id:string)=>void;onClose:()=>void;onAddEmployees?:(rows:AvailEntry[])=>Promise<boolean>;
   onSaveWerkplan?:(aanp:WerkplanAanpassingen)=>Promise<void>;
+  onSaveVoortgang?:(u:{gereedPct?:number;aanneemsom?:number})=>Promise<void>|void;
 }){
   const dc=useDC();
   const [addOpen,setAddOpen]=useState(false);
@@ -348,7 +390,8 @@ export function ProjectDetail({project,employees,allProjects=[],availability=[],
           {[["Opdrachtgever",project.opdrachtgever],["Adres",project.adres||project.plaats],["Startdatum",fmtDate(project.startdatum)+" "+fmtTime(project.startdatum)],["Afloopdatum",fmtDate(project.afloopdatum)+" "+fmtTime(project.afloopdatum)],["Duur",`${dur} dag${dur!==1?"en":""}`],["Benodigde medewerkers",`${project.benodigdeMedewerkers??1}`]].map(([k,v])=>
             <div key={k} className="bg-[#F2F4F7] rounded-md p-3">
               <p className="text-xs text-[#5F6673] mb-0.5">{k}</p>
-              <p className="font-semibold text-[#23272F] text-sm">{v}</p>
+              {k==="Adres"&&werkAdres(project)?<a href={mapsLink(werkAdres(project))} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#1E3A7B] text-sm underline underline-offset-2 inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true"/>{werkAdres(project)}</a>
+              :<p className="font-semibold text-[#23272F] text-sm">{v}</p>}
             </div>
           )}
         </div>
@@ -382,15 +425,7 @@ export function ProjectDetail({project,employees,allProjects=[],availability=[],
             <p className="text-sm text-[#5F6673]">{fmtTime(project.afloopdatum)}</p>
           </div>
         </div>
-        <div className="p-4 bg-[#F2F4F7] rounded-md">
-          <div className="flex justify-between text-sm mb-2">
-            <span className="text-[#5F6673]">Voortgang</span>
-            <span className="font-semibold text-[#23272F]">{project.status}</span>
-          </div>
-          <div className="h-2 bg-white rounded-full overflow-hidden">
-            <div className="h-full rounded-full transition-all" style={{width:project.status==="Afgerond"||project.status==="Gefactureerd"?"100%":project.status==="In uitvoering"?"60%":project.status==="Bevestigd"?"30%":"10%",backgroundColor:primaryDc.bg}}/>
-          </div>
-        </div>
+        <VoortgangBlok project={project} availability={availability} onSave={onSaveVoortgang}/>
       </div>}
       {addOpen&&onAddEmployees&&<PlanEmployeeModal key={addKey} employees={addEmployees} availability={availability} multiEmployeeSelect
         empId="" date={addDate} endDate={pEnd&&pEnd>=addDate?pEnd:addDate} minDate={pStart||undefined} maxDate={pEnd||undefined}

@@ -888,9 +888,27 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     });
     return {ups,rem};
   };
+  // Laat zien welk ander werk is opgeschoven (nooit stilletjes), per medewerker
+  const meldOpgeschoven=(rows:AvailEntry[])=>{
+    const perMw=new Map<string,AvailEntry[]>();
+    rows.forEach(r=>perMw.set(r.employeeId,[...(perMw.get(r.employeeId)||[]),r]));
+    perMw.forEach((lijst,emp)=>{
+      const naam=employees.find(x=>x.id===emp)?.naam||"Medewerker";
+      const werken=[...new Set(lijst.map(r=>{const p=getIndexedProject(r.projectId);return p?(p.projectnaam||p.werknummer):"ander werk";}))];
+      const van=lijst.map(r=>r.date).sort()[0];
+      toast.info(`${naam}: ${werken.join(", ")} ${werken.length>1?"schuiven":"schuift"} op en begin${werken.length>1?"nen":"t"} nu vanaf ${fmtDate(van)}.`,{duration:9000});
+    });
+  };
   const commitResize=async(baseRows:AvailEntry[],patch:{endTime?:string;endDate?:string})=>{
     const {ups,rem}=buildResize(baseRows,patch);
-    if(await tryCommit(ups,rem,true))vraagNotitie(baseRows[0]?.projectId,"Planning verlengd of ingekort");
+    // Verlengen over ander werk heen: dat andere werk schuift op naar de dag(en) erna
+    const alles=metMeeschuiven(availability.filter(a=>!rem.includes(a.id)),ups,r=>canActSilent(r.projectId,r.employeeId));
+    const eigen=new Set(ups.map(u=>u.id));
+    const opgeschoven=alles.filter(r=>!eigen.has(r.id));
+    if(await tryCommit(alles,rem,true)){
+      meldOpgeschoven(opgeschoven);
+      vraagNotitie(baseRows[0]?.projectId,"Planning verlengd of ingekort");
+    }
   };
   const applyResize=async(block:AvailEntry,patch:{endTime?:string;endDate?:string})=>{
     if(!block.projectId){
