@@ -384,6 +384,14 @@ export function NotitieNaVerslepen(){
     window.addEventListener(NOTITIE_EVENT,op);
     return()=>window.removeEventListener(NOTITIE_EVENT,op);
   },[]);
+  // Geen extra klik nodig: zonder typen verdwijnt de vraag na 8 seconden vanzelf
+  const [aanHetTypen,setAanHetTypen]=useState(false);
+  useEffect(()=>{setAanHetTypen(false);},[vraag]);
+  useEffect(()=>{
+    if(!vraag||aanHetTypen||tekst.trim())return;
+    const t=setTimeout(()=>{setVraag(null);setTekst("");},8000);
+    return()=>clearTimeout(t);
+  },[vraag,aanHetTypen,tekst]);
   if(!vraag)return null;
   const p=getIndexedProject(vraag.projectId);
   const sluit=()=>{setVraag(null);setTekst("");};
@@ -407,11 +415,11 @@ export function NotitieNaVerslepen(){
       <div className="min-w-0">
         <p className="text-sm font-semibold text-[#23272F]">Notitie bij dit werk?</p>
         <p className="text-xs text-[#5F6673] truncate">{p?`${p.werknummer} – ${p.projectnaam}`:"Werk"}</p>
-        <p className="text-xs text-[#5F6673]">{vraag.wat}</p>
+        <p className="text-xs text-[#5F6673]">{vraag.wat} · verdwijnt vanzelf als je niets typt</p>
       </div>
       <button onClick={sluit} aria-label="Sluiten" className="p-1 rounded-md text-[#5F6673] hover:text-[#23272F]"><X className="w-4 h-4"/></button>
     </div>
-    <textarea autoFocus value={tekst} onChange={e=>setTekst(e.target.value)} rows={3}
+    <textarea value={tekst} onChange={e=>setTekst(e.target.value)} onFocus={()=>setAanHetTypen(true)} rows={2}
       onKeyDown={e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();void opslaan();}}}
       placeholder="Bijv. waarom de planning is verschoven" aria-label="Notitie"
       className="w-full px-3 py-2 text-sm text-[#23272F] border border-[rgba(15,23,42,0.15)] outline-none focus:border-[#1E3A7B] resize-none"/>
