@@ -123,11 +123,13 @@ export function MobileTopBar({onOpenMenu,nav}:{onOpenMenu:()=>void;nav:Nav}){
 }
 
 // ===== DASHBOARD =====
-export function Dashboard({projects,employees,availability,onNav,onOpenProject,onShowActive,laatsteImport=""}:{
+export function Dashboard({projects,employees,availability,onNav,onOpenProject,onShowActive,laatsteImport="",onPlan}:{
   projects:Project[];employees:Employee[];availability:AvailEntry[];
   onNav:(n:Nav)=>void;onOpenProject:(p:Project)=>void;onShowActive:()=>void;
   /** Nieuwste Excel-import: alleen werken uit die lijst tellen als nog in te plannen */
   laatsteImport?:string;
+  /** Direct het inplanvenster openen voor dit werk */
+  onPlan?:(p:Project)=>void;
 }){
   const dc=useDC();
   const now=new Date();
@@ -200,13 +202,14 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
             const n=deadline?dagenTot(deadline):null;
             const label=n===null?"Geen deadline":n<0?`${-n} dag${n===-1?"":"en"} te laat`:n===0?"Deadline vandaag":`Nog ${n} dag${n===1?"":"en"}`;
             const stijl=n===null?"bg-[#ECEFF4] text-[#475569]":n<=0?"bg-[#FCE1DC] text-[#A42A1E]":n<=14?"bg-[#FDEFD3] text-[#8A5300]":"bg-[#ECEFF4] text-[#475569]";
-            return <button key={p.id} onClick={()=>onOpenProject(p)} className="w-full px-4 md:px-5 py-2.5 flex items-center gap-3 hover:bg-[#F8F9FB] transition-colors text-left">
-              <div className="flex-1 min-w-0">
+            return <div key={p.id} className="w-full px-4 md:px-5 py-2.5 flex items-center gap-3 hover:bg-[#F8F9FB] transition-colors">
+              <button onClick={()=>onOpenProject(p)} className="flex-1 min-w-0 text-left">
                 <p className="font-medium text-[#23272F] text-sm truncate">{p.werknummer?`${p.werknummer} – `:""}{p.projectnaam}</p>
                 <p className="text-xs text-[#5F6673] truncate">{[getAllAfds(p).join(", "),p.plaats].filter(Boolean).join(" · ")}{deadline?` · deadline ${fmtDate(deadline)}`:""}</p>
-              </div>
+              </button>
               <span className={`px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${stijl}`}>{label}</span>
-            </button>;
+              {onPlan&&<button onClick={()=>onPlan(p)} className="px-2.5 py-1 rounded-md bg-[#1E3A7B] text-white text-xs font-semibold flex-shrink-0 hover:bg-[#172E63]">Inplannen</button>}
+            </div>;
           })}
           {nogInplannen.length===0&&<p className="px-5 py-8 text-center text-sm text-[#5F6673]">{nogInplannenAlle.length?"Geen werken met deze filters.":"Alle werken met status O zijn ingepland."}</p>}
           {nogInplannen.length>50&&<p className="px-5 py-2 text-xs text-[#5F6673]">En nog {nogInplannen.length-50} werken.</p>}

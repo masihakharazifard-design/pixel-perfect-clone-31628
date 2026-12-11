@@ -18,12 +18,12 @@ import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { FacturatieView } from "@/components/facturatie-view";
 import { createIndexFacturatieProvider, type FacturatieProvider } from "@/lib/facturatie-query";
 import { listTakenForProjects } from "@/lib/store";
-import { GebruikersbeheerView, Nav, Afdeling, ProjectStatus, Project, projectIndex, getIndexedProject, searchIndexedProjects, Employee, AvailEntry, setWerkdag, AppSettings, DEFAULT_DC, DC, verzachtOudeKleuren, DeptColorCtx, INIT_SETTINGS, SB, STATS, TODAY_STR, validDate, datePart, nid, setProjectleiderAliases, plName, projectleiderKey, getDatesInRange, getAllAfds, primaryAfd, projectPlans, werkEmpIds, planPeriod, buildProjectPlanRows, planningNaarPeriode, werkPlaats, werkLabel, Modal } from "@/components/planning/basis";
+import { GebruikersbeheerView, Nav, Afdeling, ProjectStatus, Project, projectIndex, getIndexedProject, searchIndexedProjects, Employee, AvailEntry, setWerkdag, AppSettings, DEFAULT_DC, DC, verzachtOudeKleuren, DeptColorCtx, INIT_SETTINGS, SB, STATS, TODAY_STR, validDate, datePart, nid, setProjectleiderAliases, plName, projectleiderKey, getDatesInRange, getAllAfds, primaryAfd, projectPlans, werkEmpIds, planPeriod, buildProjectPlanRows, planningNaarPeriode, werkPlaats, werkLabel, Modal, defaultStartFor, WORKDAY_END } from "@/components/planning/basis";
 import { VacationImportModal } from "@/components/planning/importeren";
 import { ProjectForm, ProjectDetail } from "@/components/planning/werk";
 import { EmployeeForm, NAV_ITEMS, PLANNER_NAV_ITEMS, ADMIN_NAV_ITEMS, Sidebar, MobileTopBar, Dashboard, projStraat, projPlaatsObj, NotitieNaVerslepen, ProjectenView } from "@/components/planning/schermen";
 import { AgendaView } from "@/components/planning/agenda";
-import { AbsenceDraft, PersoneelsplanningView } from "@/components/planning/personeelsplanning";
+import { AbsenceDraft, PersoneelsplanningView, PlanEmployeeModal } from "@/components/planning/personeelsplanning";
 import { NotitiesView, MedewerkersView, InstellingenView, diffSettings } from "@/components/planning/beheer";
 
 // ===== APP =====
@@ -538,6 +538,8 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
   };
 
   // Meerdere planningregels in één keer (teamverplaatsing, volgorde wijzigen)
+  // Inplannen direct vanaf het Dashboard (zonder eerst naar de personeelsplanning)
+  const [snelPlannen,setSnelPlannen]=useState<Project|null>(null);
   const savePlanningMany=async(entries:AvailEntry[])=>{
     if(entries.length===0)return true;
     if(entries.length===1)return savePlanning(entries[0]);
@@ -734,7 +736,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
           extra={ongedaan&&<button onClick={()=>void ongedaan.herstel()} title={`Ongedaan maken: ${ongedaan.label}`} className="px-2.5 py-1.5 text-sm rounded-[10px] border border-[rgba(15,23,42,0.12)] bg-white text-[#1E3A7B] font-medium hover:bg-[#EEF1F5] flex items-center gap-1 shrink-0"><Undo2 className="w-4 h-4"/><span className="hidden md:inline">Ongedaan maken</span></button>}/>
         {dbError&&<div className="bg-[#FDE4E0] text-[#A42A1E] text-sm px-4 py-2 border-b border-[#F6C7BF]">Opslaan mislukt: {dbError}</div>}
         <div className={`flex-1 min-h-0 ${nav==="agenda"?"overflow-hidden flex flex-col":"overflow-auto"}`}>
-          {nav==="dashboard"&&<Dashboard projects={viewProjects} employees={employees} availability={avail} onNav={setNav} onOpenProject={openDetailProject} onShowActive={showActiveWerken} laatsteImport={settings.laatsteImport}/>}
+          {nav==="dashboard"&&<Dashboard projects={viewProjects} employees={employees} availability={avail} onNav={setNav} onOpenProject={openDetailProject} onShowActive={showActiveWerken} laatsteImport={settings.laatsteImport} onPlan={magPlannen?p=>setSnelPlannen(p):undefined}/>}
           {nav==="projecten"&&<ProjectenView key={werkenPreset.join("|")||"alle"} initialProjStatus={werkenPreset} projects={viewProjects} employees={employees} onAdd={openNewProject} onEdit={openEditProject} onDelete={deleteProject} onOpen={openDetailProject} onImport={handleImport} onStatusChange={changeProjectStatus}/>}
           {nav==="agenda"&&<AgendaView projects={viewProjects} employees={employees} availability={avail} updateProject={updateProject} onOpenProject={openDetailProject} onCreateProject={openNewProject} onSaveManyPlanning={savePlanningMany}/>}
           {nav==="personeelsplanning"&&<PersoneelsplanningView employees={employees} availability={avail} settings={settings} onSaveSettings={handleSaveSettings} onSavePlanning={savePlanning} onSaveManyPlanning={savePlanningMany} onResizePlanning={savePlanningResize} onDeletePlanning={deletePlanning} onSaveAbsence={saveAbsence} onDeleteAbsence={deleteAbsence} onOpenProject={openDetailProject} onVacImport={()=>setShowVacImport(true)}/>}
@@ -752,6 +754,10 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
           <ProjectForm initial={editProject} employees={employees} projects={projects} availability={avail} onSave={saveProject} onCancel={()=>{setEditProject(null);setIsNewProject(false);}}/>
         </Modal>
       )}
+      {snelPlannen&&<PlanEmployeeModal employees={employees} availability={avail} multiEmployeeSelect
+        empId="" date={TODAY_STR} startTime={defaultStartFor(snelPlannen)} endTime={WORKDAY_END} projectId={snelPlannen.id}
+        onSave={async rows=>{const ok=await savePlanningMany(rows);if(ok){setSnelPlannen(null);toast.success("Ingepland.");}}}
+        onClose={()=>setSnelPlannen(null)}/>}
       {detailProject&&<ProjectDetail project={viewProjects.find(p=>p.id===detailProject.id)||detailProject} employees={employees} allProjects={projects} availability={avail} teamColors={settings.teamColors||{}} badgeColors={settings.badgeColors||{}} projectColors={settings.projectColors||{}} onEdit={()=>openEditProject(viewProjects.find(p=>p.id===detailProject.id)||detailProject)} onDelete={deleteProject} onClose={()=>setDetailProject(null)} onAddEmployees={savePlanningMany} onSaveWerkplan={a=>updateProject(detailProject.id,{werkplan:a as Record<string,unknown>})} onSaveVoortgang={u=>updateProject(detailProject.id,u)}/>}
       {(isNewEmployee||editEmployee)&&editEmployee!==null&&(
         <Modal title={isNewEmployee?"Nieuwe medewerker":"Medewerker bewerken"} onClose={()=>{setEditEmployee(null);setIsNewEmployee(false);}}>

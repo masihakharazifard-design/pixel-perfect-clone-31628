@@ -999,6 +999,8 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   const [kopie,setKopie]=useState<{projectId:string;startTime:string;endTime:string;label:string}|null>(null);
   useEffect(()=>{if(!kopie)return;const k=(e:KeyboardEvent)=>{if(e.key==="Escape")setKopie(null);};window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k);},[kopie]);
   // Ctrl+C / Ctrl+V: kopieert het blok onder de muis en plakt in de cel onder de muis
+  // Enkele klik op een blok = werk openen, dubbelklik = planning bewerken (enkele klik wacht heel even)
+  const klikTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const hoverBlokRef=useRef<AvailEntry|null>(null);
   const hoverCelRef=useRef<{empId:string;date:string}|null>(null);
   const sneltoetsRef=useRef<(e:KeyboardEvent)=>void>(()=>{});
@@ -1463,7 +1465,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
               onDragOver={ev=>{if(dragProject||dragBlock)ev.preventDefault();}} onDrop={()=>dropOnCell(e.id,ds)}
               style={{...(blockState?{boxShadow:`inset 0 0 0 2px ${borderColorOf(blockState,borderColors,statusColors)}`}:null),
                 ...(cellHol?{backgroundColor:withAlpha(holColor,0.08),borderTop:`2px solid ${withAlpha(holColor,0.7)}`}:null)}}
-              className={`py-1 ${linkedCell?"px-0":"px-0.5"} text-center align-middle cursor-pointer ${isWE&&!cellHol?"bg-[#F6F8FA]":""} ${sel?"ring-2 ring-inset ring-[#1E3A7B]":""} ${dragProject||dragBlock?"hover:bg-[#EEF1F5]":"hover:bg-[#F2F4F7]"}`} title={cellHol?`${cellHol} · klik = inplannen`:"Klik = inplannen · shift-klik = periode afwezigheid · rechtsklik = snelmenu"}>
+              className={`py-1 ${linkedCell?"px-0":"px-0.5"} text-center align-middle cursor-pointer ${isWE&&!cellHol?"bg-[#F6F8FA]":""} ${sel?"ring-2 ring-inset ring-[#1E3A7B]":""} ${dragProject||dragBlock?"hover:bg-[#EEF1F5]":"hover:bg-[#F2F4F7]"}`} title={cellHol?`${cellHol} · klik = inplannen`:"Klik = inplannen · dubbelklik op blok = bewerken · shift-klik = periode afwezigheid · rechtsklik = snelmenu · Ctrl+C/Ctrl+V = kopiëren/plakken"}>
               <div className="space-y-0.5">
                 {abs.map(a=><div key={a.id} className="group relative">
                   <button onClick={ev=>{ev.stopPropagation();clickAbsence(a);}}
@@ -1481,7 +1483,8 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
                   <button draggable onDragStart={ev=>{ev.stopPropagation();setDragBlock(row);}} onDragEnd={()=>setDragBlock(null)}
                   onMouseEnter={()=>{hoverBlokRef.current=row;}} onMouseLeave={()=>{if(hoverBlokRef.current?.id===row.id)hoverBlokRef.current=null;}}
                   onContextMenu={ev=>openCellMenu(ev,e.id,ds,row)}
-                  onClick={ev=>{ev.stopPropagation();if(kopie){void dropOnCell(e.id,ds,kopie);return;}onOpenProject(proj);}} className={`mm-planblok text-white px-1 text-[10px] font-medium hover:opacity-80 transition-opacity w-full text-left cursor-grab active:cursor-grabbing ${dragBlock?.id===row.id?"opacity-50":""}`} style={{...blockStyle(row,proj),borderTopLeftRadius:seg.prev?0:4,borderBottomLeftRadius:seg.prev?0:4,borderTopRightRadius:seg.next?0:4,borderBottomRightRadius:seg.next?0:4}} title={blockTitle(row,proj)}>
+                  onClick={ev=>{ev.stopPropagation();if(kopie){void dropOnCell(e.id,ds,kopie);return;}if(klikTimer.current)clearTimeout(klikTimer.current);klikTimer.current=setTimeout(()=>{klikTimer.current=null;onOpenProject(proj);},250);}}
+                  onDoubleClick={ev=>{ev.stopPropagation();if(klikTimer.current){clearTimeout(klikTimer.current);klikTimer.current=null;}openEditPlan(row);}} className={`mm-planblok text-white px-1 text-[10px] font-medium hover:opacity-80 transition-opacity w-full text-left cursor-grab active:cursor-grabbing ${dragBlock?.id===row.id?"opacity-50":""}`} style={{...blockStyle(row,proj),borderTopLeftRadius:seg.prev?0:4,borderBottomLeftRadius:seg.prev?0:4,borderTopRightRadius:seg.next?0:4,borderBottomRightRadius:seg.next?0:4}} title={blockTitle(row,proj)}>
                     {row.isFirstOfDay&&!seg.prev&&<Star className="w-2.5 h-2.5 flex-shrink-0 mb-0.5" fill="currentColor"/>}
                     <span className="min-w-0" style={TWO_LINES}>{seg.prev?"\u00A0":(proj.projectnaam||proj.werknummer||"")}</span>
                   </button>
