@@ -470,11 +470,13 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
   // Zoekbalk: zoekt in alle belangrijke velden tegelijk (alle zoekwoorden moeten voorkomen)
   const [zoek,setZoek]=useState("");
   const [regio,setRegio]=useState("");
+  // Sorteren op werknummer: oud → nieuw of nieuw → oud (leeg = volgorde van de lijst)
+  const [wnSort,setWnSort]=useState<""|"asc"|"desc">("");
   const regios=useMemo(()=>regioOpties(projects),[projects]);
   const filtered=useMemo(()=>{
     const inc=(v:string,q:string)=>v.toLowerCase().includes(q.toLowerCase());
     const woorden=zoek.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return projects.filter(p=>{
+    const lijst=projects.filter(p=>{
       if(woorden.length){
         const tekst=[p.werknummer,p.projectnaam,p.opdrachtgever,projStraat(p),projPlaatsObj(p),p.plaats,plName(p,employees),p.calculatiecode,p.vestiging,p.opmerkingen,p.statusExcel,p.status].filter(Boolean).join(" ").toLowerCase();
         if(!woorden.every(w=>tekst.includes(w)))return false;
@@ -495,7 +497,19 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
       if(regio&&regioVan(p)!==regio)return false;
       return true;
     });
-  },[projects,filters,zoek,employees,regio]);
+    if(!wnSort)return lijst;
+    const nr=(p:Project)=>String(p.werknummer||"").trim();
+    return [...lijst].sort((a,b)=>{
+      const x=nr(a),y=nr(b);
+      if(!x||!y)return x?-1:y?1:0; // werken zonder werknummer altijd onderaan
+      const r=x.localeCompare(y,"nl",{numeric:true});
+      return wnSort==="asc"?r:-r;
+    });
+  },[projects,filters,zoek,employees,regio,wnSort]);
+  const WnSorteer=()=><div className="flex gap-1 mb-2">
+    {([["asc","Oud → nieuw"],["desc","Nieuw → oud"]] as const).map(([k,l])=><button key={k} type="button" onClick={()=>{setWnSort(wnSort===k?"":k);setPage(1);}}
+      className={`flex-1 px-2 py-1 text-xs rounded-md border whitespace-nowrap ${wnSort===k?"bg-[#1E3A7B] text-white border-[#1E3A7B]":"bg-white text-[#23272F] border-[rgba(15,23,42,0.15)] hover:bg-[#F2F4F7]"}`}>{l}</button>)}
+  </div>;
 
   // Paginering ná filteren, vóór het renderen van de rijen
   const pageCount=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));
@@ -544,6 +558,7 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
         <div><label className="text-xs text-[#5F6673] mb-1 block">Projectleider</label><ColMulti values={filters.projectleider} onChange={setMulti("projectleider")} options={plOptions}/></div>
         <div><label className="text-xs text-[#5F6673] mb-1 block">Regio</label><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></div>
       </div>
+      <WnSorteer/>
       <ColSearch value={filters.werknummer} onChange={set("werknummer")} placeholder="Zoek werknr..."/>
       <ColSearch value={filters.calculatiecode} onChange={set("calculatiecode")} placeholder="Zoek calculatiecode..."/>
       <ColSearch value={filters.opdrachtgever} onChange={set("opdrachtgever")} placeholder="Zoek opdrachtgever..."/>
@@ -587,7 +602,7 @@ export function ProjectenView({projects,employees,onAdd,onEdit,onDelete,onOpen,o
             <ColHeader label="Status" active={filters.projStatus.length>0}><ColMulti values={filters.projStatus} onChange={setMulti("projStatus")} options={STATS}/></ColHeader>
             <ColHeader label="A/R" active={filters.ar.length>0}><ColMulti values={filters.ar} onChange={setMulti("ar")} options={arOptions}/></ColHeader>
             <ColHeader label="Type" active={filters.type.length>0}><ColMulti values={filters.type} onChange={setMulti("type")} options={typeOptions}/></ColHeader>
-            <ColHeader label="Werknr." active={!!filters.werknummer}><ColSearch value={filters.werknummer} onChange={set("werknummer")} placeholder="Zoek werknr..."/></ColHeader>
+            <ColHeader label={`Werknr.${wnSort==="asc"?" ↑":wnSort==="desc"?" ↓":""}`} active={!!filters.werknummer||!!wnSort}><WnSorteer/><ColSearch value={filters.werknummer} onChange={set("werknummer")} placeholder="Zoek werknr..."/></ColHeader>
             <ColHeader label="Calculatie.Code" active={!!filters.calculatiecode}><ColSearch value={filters.calculatiecode} onChange={set("calculatiecode")} placeholder="Zoek calculatiecode..."/></ColHeader>
             <ColHeader label="Projectl." active={filters.projectleider.length>0}><ColMulti values={filters.projectleider} onChange={setMulti("projectleider")} options={plOptions}/></ColHeader>
             <ColHeader label="Regio" active={filters.vestiging.length>0}><ColMulti values={filters.vestiging} onChange={setMulti("vestiging")} options={vestigingOptions}/></ColHeader>
