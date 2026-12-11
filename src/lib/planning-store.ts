@@ -72,10 +72,12 @@ export async function upsertRow<T extends WithId>(table: SyncTable, item: T): Pr
   return row ?? item;
 }
 
-export async function deleteRows(table: SyncTable, ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const { error } = await supabase.from(table).delete().in("id", ids);
+/** Verwijdert rijen en geeft terug hoeveel er écht weg zijn (zonder recht verwijdert de database stil niets). */
+export async function deleteRows(table: SyncTable, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const { data, error } = await supabase.from(table).delete().in("id", ids).select("id");
   if (error) throw error;
+  return data?.length ?? 0;
 }
 
 export async function deleteRow(table: SyncTable, id: string): Promise<void> {

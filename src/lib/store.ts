@@ -54,7 +54,7 @@ export async function upsertRow<T extends WithId>(table: SyncTable, item: T): Pr
   return (await impl()).upsertRow(table, item);
 }
 
-export async function deleteRows(table: SyncTable, ids: string[]): Promise<void> {
+export async function deleteRows(table: SyncTable, ids: string[]): Promise<number> {
   return (await impl()).deleteRows(table, ids);
 }
 

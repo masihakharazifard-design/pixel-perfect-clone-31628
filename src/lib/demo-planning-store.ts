@@ -215,14 +215,14 @@ export async function upsertRow<T extends WithId>(table: SyncTable, item: T): Pr
   return item;
 }
 
-export async function deleteRows(table: SyncTable, ids: string[]): Promise<void> {
-  if (ids.length === 0) return;
+export async function deleteRows(table: SyncTable, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
   if (table === "projects") {
     await ensureProjectsInIdb();
     const oud = ids.length <= 50 ? await Promise.all(ids.map((id) => getDemoProject<Rec>(id))) : [];
     await deleteDemoProjects(ids);
     if (oud.length) mutate((d) => oud.forEach((p) => p && logWijziging(d, "projects", p, null)));
-    return;
+    return ids.length;
   }
   mutate((d) => {
     if (table === "employees") listOf(d, table).filter((r) => ids.includes(r.id)).forEach((r) => logWijziging(d, "employees", r as Rec, null));
@@ -230,6 +230,7 @@ export async function deleteRows(table: SyncTable, ids: string[]): Promise<void>
     if (table === "employees") d.employees = keep as DemoData["employees"];
     else d.availability = keep as DemoData["availability"];
   });
+  return ids.length;
 }
 
 

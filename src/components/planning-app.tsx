@@ -290,14 +290,18 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
       if(!weg.length){if(!automatisch)toast.info("Er zijn geen dubbele werken die veilig verwijderd kunnen worden.");return;}
       for(const b of blokken(ups,200))await savePlanningRows(b,[],"werken_samengevoegd");
       for(const b of blokken(rem,200))await savePlanningRows([],b,"werken_samengevoegd");
-      for(const b of blokken(weg,150))await deleteRows("projects",b);
+      let echtWeg=0;
+      for(const b of blokken(weg,150))echtWeg+=await deleteRows("projects",b);
       const wegSet=new Set(weg);const remSet=new Set(rem);const upMap=new Map(ups.map(u=>[u.id,u]));
       localWriteRef.current++;
       setAvail(cur=>cur.filter(a=>!remSet.has(a.id)).map(a=>upMap.get(a.id)||a));
       const aanvulMap=new Map(aangevuld.map(p=>[p.id,p]));
       setProjects(cur=>cur.filter(p=>!wegSet.has(p.id)).map(p=>aanvulMap.get(p.id)||p));
       setDbError("");
-      toast.success(`${weg.length} dubbele werk${weg.length===1?"":"en"} ${automatisch?"automatisch ":""}opgeruimd${behouden?` — ${behouden} met eigen gegevens bleven staan`:""}.`);
+      // Zonder verwijderrecht (alleen beheerders) blijven de lege dubbele werken in de database staan;
+      // ze zijn dan wel samengevoegd en worden in de app verborgen. Geen melding nodig.
+      if(echtWeg>0&&!automatisch)toast.success(`${echtWeg} dubbele werk${echtWeg===1?"":"en"} opgeruimd.`);
+      if(echtWeg<weg.length)console.info(`Dubbele werken: ${weg.length-echtWeg} samengevoegd maar niet verwijderd (alleen een beheerder mag werken verwijderen).`);
     }catch(e){
       fail("Dubbele werken opruimen is (deels) mislukt:",e);
     }
@@ -339,10 +343,23 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
     });
     return map;
   },[availIndexes]);
+  // Dubbele werken direct verbergen: per groep blijft het werk met de meeste planning (daarna het meest
+  // ingevulde) zichtbaar. Een dubbel werk mét eigen planning blijft zichtbaar tot het automatisch is samengevoegd.
+  const verborgenDubbel=useMemo(()=>{
+    const uit=new Set<string>();
+    const plan=(id:string)=>availIndexes.plannedEmployeeIdsByProject.get(id)?.length||0;
+    const gevuld=(p:Project)=>Object.values(p).filter(v=>v!==""&&v!=null&&!(Array.isArray(v)&&!v.length)).length;
+    dubbeleGroepen.forEach(g=>{
+      const keep=[...g].sort((a,b)=>(plan(b.id)-plan(a.id))||(gevuld(b)-gevuld(a)))[0];
+      g.forEach(p=>{if(p.id!==keep.id&&plan(p.id)===0)uit.add(p.id);});
+    });
+    return uit;
+  },[dubbeleGroepen,availIndexes]);
   const viewProjects=useMemo(()=>{
-    if(derivedByProject.size===0)return projects;
-    return projects.map(p=>{const d=derivedByProject.get(p.id);return d?{...p,...d}:p;});
-  },[projects,derivedByProject]);
+    const zichtbaar=verborgenDubbel.size?projects.filter(p=>!verborgenDubbel.has(p.id)):projects;
+    if(derivedByProject.size===0)return zichtbaar;
+    return zichtbaar.map(p=>{const d=derivedByProject.get(p.id);return d?{...p,...d}:p;});
+  },[projects,derivedByProject,verborgenDubbel]);
   // Centrale projectindex synchroon houden: alle schermen lezen hieruit met O(1) lookups.
   useEffect(()=>{projectIndex.rebuildProjectIndex(viewProjects);},[viewProjects]);
 
@@ -717,7 +734,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
         {dbError&&<div className="bg-[#FDE4E0] text-[#A42A1E] text-sm px-4 py-2 border-b border-[#F6C7BF]">Opslaan mislukt: {dbError}</div>}
         <div className={`flex-1 min-h-0 ${nav==="agenda"?"overflow-hidden flex flex-col":"overflow-auto"}`}>
           {nav==="dashboard"&&<Dashboard projects={viewProjects} employees={employees} availability={avail} onNav={setNav} onOpenProject={openDetailProject} onShowActive={showActiveWerken} laatsteImport={settings.laatsteImport}/>}
-          {nav==="projecten"&&<ProjectenView key={werkenPreset.join("|")||"alle"} initialProjStatus={werkenPreset} projects={viewProjects} employees={employees} onAdd={openNewProject} onEdit={openEditProject} onDelete={deleteProject} onOpen={openDetailProject} onImport={handleImport} onStatusChange={changeProjectStatus} dubbelAantal={dubbeleGroepen.reduce((n,g)=>n+g.length-1,0)} onDubbeleOpruimen={()=>dubbeleOpruimen()}/>}
+          {nav==="projecten"&&<ProjectenView key={werkenPreset.join("|")||"alle"} initialProjStatus={werkenPreset} projects={viewProjects} employees={employees} onAdd={openNewProject} onEdit={openEditProject} onDelete={deleteProject} onOpen={openDetailProject} onImport={handleImport} onStatusChange={changeProjectStatus}/>}
           {nav==="agenda"&&<AgendaView projects={viewProjects} employees={employees} availability={avail} updateProject={updateProject} onOpenProject={openDetailProject} onCreateProject={openNewProject} onSaveManyPlanning={savePlanningMany}/>}
           {nav==="personeelsplanning"&&<PersoneelsplanningView employees={employees} availability={avail} settings={settings} onSaveSettings={handleSaveSettings} onSavePlanning={savePlanning} onSaveManyPlanning={savePlanningMany} onResizePlanning={savePlanningResize} onDeletePlanning={deletePlanning} onSaveAbsence={saveAbsence} onDeleteAbsence={deleteAbsence} onOpenProject={openDetailProject} onVacImport={()=>setShowVacImport(true)}/>}
           {nav==="uren"&&<UrenView employees={employees} availability={avail} werkNaam={werkLabel} zoekWerken={q=>searchIndexedProjects(q,8).map(p=>({id:p.id,label:werkLabel(p.id)}))}/>}
