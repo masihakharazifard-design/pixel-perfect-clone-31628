@@ -138,7 +138,6 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
     .sort((a,b)=>String(a.startdatum||"").localeCompare(String(b.startdatum||""))||String(a.werknummer).localeCompare(String(b.werknummer)));
   const thisWeek=projects.filter(p=>{const s=new Date(p.startdatum),e=new Date(p.afloopdatum),start=new Date(now);start.setDate(now.getDate()-(now.getDay()||7)+1);start.setHours(0,0,0,0);const end=new Date(start);end.setDate(start.getDate()+6);return s<=end&&e>=start;});
   const avail=employees.filter(e=>{const avToday=availability.filter(a=>a.employeeId===e.id&&a.date===TODAY_STR);return avToday.length===0||avToday.some(a=>a.status==="Beschikbaar");});
-  const conflicts=employees.filter(e=>{const ps=projects.filter(p=>p.medewerkers.includes(e.id)&&p.status==="In uitvoering");return ps.length>1;});
   const toFact=projects.filter(p=>p.status==="Afgerond");
   // Werken met status O die nog nergens zijn ingepland, op deadline gesorteerd (verlopen eerst)
   const [nipRegio,setNipRegio]=useState("");const [nipAfd,setNipAfd]=useState("");const [nipPl,setNipPl]=useState("");
@@ -161,7 +160,6 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
     {label:"Actieve werken",value:active.length,icon:FolderOpen,color:"#1E3A7B",bg:"#FFFFFF",nav:"projecten" as Nav},
     {label:"Werken deze week",value:thisWeek.length,icon:CalendarDays,color:"#26A69A",bg:"#D9F2EF",nav:"agenda" as Nav},
     {label:"Beschikbare medewerkers",value:avail.length,icon:UserCheck,color:"#22A06B",bg:"#D9F4E5",nav:"personeelsplanning" as Nav},
-    {label:"Planningconflicten",value:conflicts.length,icon:AlertTriangle,color:"#E08A12",bg:"#FDEFD3",nav:"personeelsplanning" as Nav},
     ...(magFactureren?[{label:"Te factureren",value:toFact.length,icon:Receipt,color:"#E0402F",bg:"#FCE1DC",nav:"facturatie" as Nav}]:[]),
   ];
   return <div className="p-4 md:p-6 space-y-4 md:space-y-6">
@@ -169,7 +167,7 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
       <h1 className="text-[26px] md:text-[30px] leading-[32px] md:leading-[38px] font-semibold text-[#23272F]">Dashboard</h1>
       <p className="text-[#5F6673] text-xs md:text-sm">{now.toLocaleDateString("nl-NL",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</p>
     </div>
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 md:gap-4">
+    <div className={`grid grid-cols-2 gap-3 md:gap-4 ${stats.length>=4?"md:grid-cols-4":"md:grid-cols-3"}`}>
       {stats.map((s,i)=><button key={s.label} onClick={()=>s.label==="Actieve werken"?onShowActive():onNav(s.nav)} className={`${i===0?"mm-accent":"mm-kaart"} p-4 md:p-5 text-left transition-colors`}>
         <div className="flex items-center justify-between mb-2 md:mb-3">
           <span className="w-9 h-9 rounded-full flex items-center justify-center" style={{backgroundColor:s.bg}}><s.icon className="w-4 h-4" style={{color:s.color}} aria-hidden="true"/></span>
