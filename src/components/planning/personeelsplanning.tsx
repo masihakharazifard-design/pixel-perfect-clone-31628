@@ -27,6 +27,31 @@ export function EmployeePicker({employees,value,onChange}:{employees:Employee[];
     </div>
   </div>;
 }
+/** Meerdere projectleiders kiezen (met zoeken) */
+function PlMultiFilter({opties,waarden,onChange}:{opties:string[];waarden:string[];onChange:(v:string[])=>void}){
+  const [open,setOpen]=useState(false);const [q,setQ]=useState("");
+  const ref=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(!open)return;const h=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node))setOpen(false);};document.addEventListener("mousedown",h);return()=>document.removeEventListener("mousedown",h);},[open]);
+  const zicht=q.trim()?opties.filter(o=>o.toLowerCase().includes(q.trim().toLowerCase())):opties;
+  const label=waarden.length===0?"Alle projectleiders":waarden.length===1?waarden[0]:`${waarden.length} projectleiders`;
+  return <div ref={ref} className="relative">
+    <button type="button" onClick={()=>setOpen(o=>!o)} aria-label="Filter op projectleiders" aria-expanded={open}
+      className={`py-1.5 px-2 text-xs rounded-[10px] border inline-flex items-center gap-1 max-w-[14rem] ${waarden.length?"border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]":"border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
+      <span className="truncate">{label}</span><ChevronDown className="w-3 h-3 flex-shrink-0"/>
+    </button>
+    {open&&<div className="absolute left-0 top-full mt-1 z-50 w-64 bg-white rounded-md border border-[rgba(15,23,42,0.12)] shadow-lg p-2 space-y-1">
+      <input autoFocus value={q} onChange={e=>setQ(e.target.value)} placeholder="Zoek projectleider…" aria-label="Zoek projectleider"
+        className="w-full px-2 py-1 text-xs border border-[rgba(15,23,42,0.15)] rounded-md outline-none focus:border-[#1E3A7B]"/>
+      {waarden.length>0&&<button type="button" onClick={()=>onChange([])} className="text-[11px] text-[#1E3A7B] hover:underline px-1">Selectie wissen ({waarden.length})</button>}
+      <div className="max-h-64 overflow-y-auto">
+        {zicht.length===0&&<p className="text-xs text-[#5F6673] px-1 py-1">Niets gevonden</p>}
+        {zicht.map(o=><label key={o} className="flex items-center gap-2 text-xs text-[#23272F] px-1 py-1 cursor-pointer hover:bg-[#F2F4F7] rounded">
+          <input type="checkbox" checked={waarden.includes(o)} onChange={()=>onChange(waarden.includes(o)?waarden.filter(v=>v!==o):[...waarden,o])} className="accent-[#1E3A7B]"/>{o}
+        </label>)}
+      </div>
+    </div>}
+  </div>;
+}
 export function MultiEmployeePicker({employees,values,onChange,isVrij,afdelingen=[],regio=""}:{employees:Employee[];values:string[];onChange:(ids:string[])=>void;
   /** Is de medewerker op alle gekozen dagen vrij (niet afwezig en niet al ingepland)? */
   isVrij?:(id:string)=>boolean;
@@ -754,10 +779,10 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   // Alles komt uit dezelfde planningregels (availability met projectId)
   const rowsFor=(empId:string,ds:string)=>avIdx.forEmployeeDate(empId,ds).filter(a=>!!a.projectId&&a.status==="Ingepland").sort(byVolgorde);
   // ===== Filter op projectleider (alleen weergave) =====
-  const [plFilter,setPlFilter]=useState("");
+  const [plFilter,setPlFilter]=useState<string[]>([]);
   const [regioFilter,setRegioFilter]=useState("");
   // Een blok telt mee als het werk door het projectleider- én het regiofilter komt
-  const plOk=(p?:Project|null)=>(!plFilter||(!!p&&projectleiderKey(p,employees)===plFilter))&&(!regioFilter||(!!p&&regioVan(p)===regioFilter));
+  const plOk=(p?:Project|null)=>(!plFilter.length||(!!p&&plFilter.includes(projectleiderKey(p,employees))))&&(!regioFilter||(!!p&&regioVan(p)===regioFilter));
   const {plOptions,plSchilder}=useMemo(()=>{
     const s=new Set<string>(),sw=new Set<string>();
     avIdx.planByProjectId.forEach((_rows,pid)=>{const p=getIndexedProject(pid);if(p){const n=projectleiderKey(p,employees);if(n){s.add(n);if(isSchilderwerk(p))sw.add(n);}}});
@@ -784,15 +809,10 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   // Kleur van een planningregel: uitsluitend op projectId (teamkleur telt hier niet mee).
   // Kleur van een planningblok: de afdelingskleur van het werk (Schilderwerk krijgt daarnaast de projectleiderkleur)
   const rowColor=(a:AvailEntry)=>werkAfdKleur(getIndexedProject(a.projectId),dc);
-  // Schilderwerk: tweede kleur voor de projectleider
-  const plColors=settings.projectleiderColors||{};
-  const plColorFor=(p:Project):string|null=>{
-    if(!isSchilderwerk(p))return null;
-    const n=projectleiderKey(p,employees);
-    return n?projectleiderColorOf(n,plColors):null;
-  };
-  const blockStyle=(row:AvailEntry,p:Project)=>planBlockBg(rowColor(row),plColorFor(p));
-  const blockTitle=(row:AvailEntry,p:Project)=>`${tooltipText(row,p,employees)}${plColorFor(p)?`\nProjectleider: ${projectleiderKey(p,employees)}`:""}`;
+  // Eén kleur per blok: de kleur van het werk (afdeling). Geen tweede kleur meer voor de projectleider.
+  const plColorFor=(_p:Project):string|null=>null;
+  const blockStyle=(row:AvailEntry,_p:Project)=>planBlockBg(rowColor(row));
+  const blockTitle=(row:AvailEntry,p:Project)=>`${tooltipText(row,p,employees)}${projectleiderKey(p,employees)?`\nProjectleider: ${plName(p,employees)}`:""}`;
 
   const openPlan=(empId:string,date:string,startTime=WORKDAY_START,endTime=WORKDAY_END,projectId?:string)=>setPlanModal({empId,date,startTime,endTime,projectId});
   const openEditPlan=(a:AvailEntry)=>{if(!canAct(a.projectId,a.employeeId))return;setPlanModal({empId:a.employeeId,date:a.date,startTime:a.startTime,endTime:a.endTime,projectId:a.projectId,editId:a.id});};
@@ -1240,14 +1260,14 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   ),[periodStart?.getTime(),periodEnd?.getTime()]);
   // Met een projectleiderfilter: alleen medewerkers die in deze periode op een werk van die projectleider staan.
   const plEmpIds=useMemo(()=>{
-    if(!plFilter&&!regioFilter)return null;
+    if(!plFilter.length&&!regioFilter)return null;
     const s=new Set<string>();
     planRows(avIdx.forDates(visibleDateStrings)).forEach(a=>{const p=visProj(a.projectId);
-      if(p&&(!plFilter||projectleiderKey(p,employees)===plFilter)&&(!regioFilter||regioVan(p)===regioFilter))s.add(a.employeeId);});
+      if(p&&(!plFilter.length||plFilter.includes(projectleiderKey(p,employees)))&&(!regioFilter||regioVan(p)===regioFilter))s.add(a.employeeId);});
     return s;
   },[plFilter,regioFilter,avIdx,visibleDateStrings,visProj,employees]);
   // Regiofilter zonder projectleiderfilter: ook medewerkers die zelf in die regio werken
-  const shownEmp=plEmpIds?visEmp.filter(e=>plEmpIds.has(e.id)||(!plFilter&&!!regioFilter&&e.regio===regioFilter)):visEmp;
+  const shownEmp=plEmpIds?visEmp.filter(e=>plEmpIds.has(e.id)||(!plFilter.length&&!!regioFilter&&e.regio===regioFilter)):visEmp;
   // ===== Regen bij schilderwerk =====
   // Voor schilderwerk in de komende 14 dagen: regenverwachting op de plaats van het werk (Open-Meteo, 1 uur gecachet)
   const [regenDagen,setRegenDagen]=useState<Map<string,Set<string>>>(()=>new Map());
@@ -1417,17 +1437,13 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
           <span className="w-2 h-2 rounded-full" style={{backgroundColor:f.actief?"rgba(255,255,255,0.9)":f.kleur}}/>{f.naam}
         </button>)}
         <Btn variant="secondary" size="sm" onClick={()=>setShowFilters(true)}><Settings className="w-3.5 h-3.5"/>Filters</Btn>
-        <select value={plFilter} onChange={ev=>setPlFilter(ev.target.value)} title="Filter op projectleider"
-          className={`py-1.5 px-2 text-xs rounded-[10px] border focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${plFilter?"border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]":"border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
-          <option value="">Alle projectleiders</option>
-          {plOptions.map(n=><option key={n} value={n}>{n}</option>)}
-        </select>
-        {plFilter&&<button onClick={()=>setPlFilter("")} className="text-xs text-[#1E3A7B] font-semibold">Wis</button>}
+        <PlMultiFilter opties={plOptions} waarden={plFilter} onChange={setPlFilter}/>
+        {plFilter.length>0&&<button onClick={()=>setPlFilter([])} className="text-xs text-[#1E3A7B] font-semibold">Wis</button>}
         {planRegios.length>0&&<RegioFilter value={regioFilter} onChange={setRegioFilter} opties={planRegios}/>}
         {regioFilter&&<button onClick={()=>setRegioFilter("")} className="text-xs text-[#1E3A7B] font-semibold">Wis regio</button>}
       </div>
     </div>
-    {(plFilter||regioFilter)&&shownEmp.length===0&&<p className="text-xs text-[#5F6673]">Geen medewerkers ingepland op werken{plFilter?` van ${plFilter}`:""}{regioFilter?` in regio ${regioFilter}`:""} in deze periode.</p>}
+    {(plFilter||regioFilter)&&shownEmp.length===0&&<p className="text-xs text-[#5F6673]">Geen medewerkers ingepland op werken{plFilter.length?` van ${plFilter.join(", ")}`:""}{regioFilter?` in regio ${regioFilter}`:""} in deze periode.</p>}
 
     {view==="dag"&&<div className="space-y-3">
       {getDHol(toDateStr(refDate))&&<div className="rounded-lg px-4 py-2.5 text-sm font-semibold" style={{backgroundColor:withAlpha(holColor,0.1),borderLeft:`4px solid ${holColor}`,color:holColor}}>
@@ -1607,10 +1623,6 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       {filters.map(f=><div key={f.id} className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm" style={{backgroundColor:f.kleur}}/><span className="text-xs text-[#5F6673]">{f.naam}</span></div>)}
       {AVAIL_STATS.filter(s=>s!=="Vrij").map(s=><div key={s} className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full" style={{backgroundColor:statusColorOf(s,statusColors)}}/><span className="text-xs text-[#5F6673]">{s}</span></div>)}
     </div>
-    {plSchilder.length>0&&<div className="flex items-center gap-3 flex-wrap">
-      <span className="text-xs font-semibold text-[#5F6673]">Projectleiders Schilderwerk (rechterdeel van het blok):</span>
-      {plSchilder.map(n=><div key={n} className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm" style={{backgroundColor:projectleiderColorOf(n,plColors)}}/><span className="text-xs text-[#5F6673]">{n}</span></div>)}
-    </div>}
     {teams.length>0&&<div className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] p-4">
       <h3 className="text-xs font-bold text-[#23272F] mb-2">Teams in deze periode</h3>
       <div className="flex flex-wrap gap-3">
@@ -1695,7 +1707,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       onSave={async d=>{await saveAbsenceVeilig(d,()=>setAbsModal(null));}}
       onDelete={async pid=>{await onDeleteAbsence(pid);setAbsModal(null);}}
       onClose={()=>setAbsModal(null)}/>}
-    {showColors&&<ColorManagerModal settings={settings} teams={teams.map(t=>({key:t.key,label:t.label}))} projectleiders={plSchilder}
+    {showColors&&<ColorManagerModal settings={settings} teams={teams.map(t=>({key:t.key,label:t.label}))} projectleiders={[]}
       onSave={s=>onSaveSettings(s)} onClose={()=>setShowColors(false)}/>}
     {kopie&&!rangeStart&&<div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-[#1E3A7B] text-white text-xs px-4 py-2 rounded-full shadow-lg flex items-center gap-3 max-w-[90vw]">
       <span className="truncate">Gekopieerd: {kopie.label} · Ctrl+V of klik op een cel om te plakken</span>
