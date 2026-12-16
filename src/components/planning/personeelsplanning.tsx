@@ -99,7 +99,7 @@ export function MultiEmployeePicker({employees,values,onChange,isVrij,afdelingen
 export function PlanEmployeeModal({employees,availability,empId,date,endDate,minDate,maxDate,startTime,endTime,projectId,editId,multiEmployeeSelect=false,onSave,onDelete,onClose}:{
   employees:Employee[];availability:AvailEntry[];
   empId:string;date:string;endDate?:string;minDate?:string;maxDate?:string;startTime:string;endTime:string;projectId?:string;editId?:string;
-  multiEmployeeSelect?:boolean;onSave:(entries:AvailEntry[])=>Promise<unknown>;onDelete?:(id:string)=>Promise<unknown>;onClose:()=>void;
+  multiEmployeeSelect?:boolean;onSave:(entries:AvailEntry[],extra?:{endDate:string})=>Promise<unknown>;onDelete?:(id:string)=>Promise<unknown>;onClose:()=>void;
 }){
   const [emp,setEmp]=useState(empId);
   const [empIds,setEmpIds]=useState<string[]>(empId?[empId]:[]);
@@ -194,7 +194,7 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
         status:"Ingepland" as AvailStatus,note:`${sel.werknummer} – ${sel.projectnaam}`,projectId:sel.id,
         ...(reeksId?{reeksId}:null),
       }));
-      await onSave(rows);
+      await onSave(rows,editId?{endDate:dEnd}:undefined);
     }finally{
       setBusy(false);
     }
@@ -207,9 +207,10 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
           afdelingen={sel?getAllAfds(sel):[]} regio={sel?regioVan(sel):""}/>
           :empId?<Select label="Medewerker" value={emp} onChange={setEmp} options={employees.map(e=>({value:e.id,label:e.naam}))}/>
           :<EmployeePicker employees={employees} value={emp} onChange={setEmp}/>}
-        <div className={multi?"grid grid-cols-2 gap-2":""}>
+        <div className="grid grid-cols-2 gap-2">
           <Input label={multi?"Startdatum":"Datum"} value={d} onChange={setD} type="date"/>
-          {multi&&<Input label="Einddatum" value={dEnd} onChange={v=>setDEnd(v<d?d:v)} type="date"/>}
+          {multi?<Input label="Einddatum" value={dEnd} onChange={v=>setDEnd(v<d?d:v)} type="date"/>
+            :<Input label="Werk loopt t/m" value={dEnd} onChange={v=>setDEnd(v<d?d:v)} type="date"/>}
         </div>
         {/* Tijden: standaard de werkdag uit Instellingen, per planning zelf aan te passen */}
         <div className="grid grid-cols-2 gap-2 sm:col-start-2">
@@ -284,7 +285,7 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
         <div>{editId&&onDelete&&<Btn variant="danger" onClick={async()=>{setBusy(true);await onDelete(editId);setBusy(false);}} disabled={busy}><Trash2 className="w-3.5 h-3.5"/>Planning verwijderen</Btn>}</div>
         <div className="flex gap-2">
           <Btn variant="secondary" onClick={onClose}>Annuleren</Btn>
-          <Btn onClick={save} disabled={!canSave}>{busy?"Opslaan…":"Inplannen"}</Btn>
+          <Btn onClick={save} disabled={!canSave}>{busy?"Opslaan…":editId?"Opslaan":"Inplannen"}</Btn>
         </div>
       </div>
     </div>
@@ -653,7 +654,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   const [showColors,setShowColors]=useState(false);
   const [dragProject,setDragProject]=useState<string|null>(null);
   const [dragBlock,setDragBlock]=useState<AvailEntry|null>(null);
-  const [planModal,setPlanModal]=useState<{empId:string;date:string;startTime:string;endTime:string;projectId?:string;editId?:string}|null>(null);
+  const [planModal,setPlanModal]=useState<{empId:string;date:string;startTime:string;endTime:string;projectId?:string;editId?:string;endDate?:string}|null>(null);
   const [projMenu,setProjMenu]=useState<Project|null>(null);
   const [absModal,setAbsModal]=useState<AbsenceDraft|null>(null);
   const [rangeStart,setRangeStart]=useState<{empId:string;date:string}|null>(null);
@@ -820,7 +821,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   const blockTitle=(row:AvailEntry,p:Project)=>`${tooltipText(row,p,employees)}${projectleiderKey(p,employees)?`\nProjectleider: ${plName(p,employees)}`:""}`;
 
   const openPlan=(empId:string,date:string,startTime=WORKDAY_START,endTime=WORKDAY_END,projectId?:string)=>setPlanModal({empId,date,startTime,endTime,projectId});
-  const openEditPlan=(a:AvailEntry)=>{if(!canAct(a.projectId,a.employeeId))return;setPlanModal({empId:a.employeeId,date:a.date,startTime:a.startTime,endTime:a.endTime,projectId:a.projectId,editId:a.id});};
+  const openEditPlan=(a:AvailEntry)=>{if(!canAct(a.projectId,a.employeeId))return;setPlanModal({empId:a.employeeId,date:a.date,startTime:a.startTime,endTime:a.endTime,projectId:a.projectId,editId:a.id,endDate:seriesEnd(a)});};
   const openAbsence=(empId:string,startDate:string,endDate:string)=>setAbsModal({employeeId:empId,startDate,endDate,startTime:WORKDAY_START,endTime:WORKDAY_END,status:"Vakantie",note:"",wholeDay:true});
   const openEditAbsence=(a:AvailEntry)=>{
     const rows=a.periodeId?availability.filter(x=>x.periodeId===a.periodeId):[a];
@@ -1650,8 +1651,9 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       onSave={async es=>{setProjMenu(null);await commitPlanning(es,undefined,true);}} onClose={()=>setProjMenu(null)}/>}
     {planModal&&<PlanEmployeeModal employees={visEmp.length?visEmp:employees} availability={availability}
       empId={planModal.empId} date={planModal.date} startTime={planModal.startTime} endTime={planModal.endTime}
-      projectId={planModal.projectId} editId={planModal.editId} multiEmployeeSelect={!planModal.editId}
-      onSave={async es=>{
+      projectId={planModal.projectId} editId={planModal.editId} endDate={planModal.endDate} multiEmployeeSelect={!planModal.editId}
+      onSave={async (es,extra)=>{
+        const pm=planModal;
         setVrijEx(null);setPlanModal(null);
         const rows=es.map(e=>{
           const prev=availability.find(a=>a.id===e.id);
@@ -1662,6 +1664,18 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
           return {...e,volgorde:same?prev.volgorde:undefined,isFirstOfDay:same?prev.isFirstOfDay:false,reeksId:e.reeksId??prev?.reeksId,teamId:prev?.teamId,
             vasteVrijExceptionIds:vv?[...new Set([...(prev?.vasteVrijExceptionIds||[]),vv])]:prev?.vasteVrijExceptionIds};
         });
+        // Einddatum veranderd: net als het randje slepen (verlengen of inkorten), volgend werk schuift mee op
+        if(pm.editId&&extra?.endDate&&pm.endDate&&extra.endDate!==pm.endDate&&rows.length===1){
+          await commitResize([rows[0]],{endDate:extra.endDate});
+          return;
+        }
+        // Bewerken: volgend werk van die medewerker schuift mee op als het nu overlapt
+        if(pm.editId){
+          const alles=metMeeschuiven(availability,rows,r=>canActSilent(r.projectId,r.employeeId));
+          const eigen=new Set(rows.map(r=>r.id));
+          if(await tryCommit(alles,[],true))meldOpgeschoven(alles.filter(r=>!eigen.has(r.id)));
+          return;
+        }
         await commitPlanning(rows,undefined,true);
       }}
       onDelete={async id=>{const b=availability.find(a=>a.id===id);setPlanModal(null);if(b)await deletePlanRow(b);else await onDeletePlanning(id);}}
