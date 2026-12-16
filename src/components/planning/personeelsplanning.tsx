@@ -1385,13 +1385,19 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     const rest=Math.max(0,nodig-n);
     return{
       title:`${p.werknummer} – ${p.projectnaam}`,
-      subtitle:`${fmtDate(p.startdatum)} – ${fmtDate(p.afloopdatum)} · ${p.projectnaam||"—"}`,
+      // Zonder datums geen streepjes, maar gewone tekst
+      subtitle:[
+        validDate(p.startdatum)||validDate(p.afloopdatum)
+          ?(validDate(p.afloopdatum)&&validDate(p.startdatum)?`${fmtDate(p.startdatum)} t/m ${fmtDate(p.afloopdatum)}`:validDate(p.afloopdatum)?`Deadline ${fmtDate(p.afloopdatum)}`:`Start ${fmtDate(p.startdatum)}`)
+          :"Nog geen datum",
+        [plName(p,employees),regioVan(p)].filter(Boolean).join(" · "),
+      ].filter(Boolean).join(" · "),
       color:werkAfdKleur(p,dc),
       badgeStyle:badgeStyle(st,badgeColors),
       statusLabel:`${PLAN_STATUS_LABEL[st]}${rest>0?` · nog ${rest}`:""}`,
       countLabel:`${n}/${nodig}`,
     };
-  },[ingeplandPerWerk,projectColors,badgeColors,dc]);
+  },[ingeplandPerWerk,projectColors,badgeColors,dc,employees]);
 
   // Teams (unieke combinaties) in deze periode, voor de legenda
   const teams:{key:string;kleur:string;label:string}[]=[];
