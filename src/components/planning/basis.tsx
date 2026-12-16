@@ -175,7 +175,8 @@ export const AS:Record<AvailStatus,{bg:string;text:string;dot:string}> = {
   // Bezet: bruin, zodat het niet lijkt op Schilderwerk (koraal) of Niet beschikbaar (rood)
   Bezet:              {bg:"#EFE6E1",text:"#5D4037",dot:"#795548"},
   // Gereserveerd: medewerker vastgehouden (met omschrijving); blokkeert inplannen niet
-  Gereserveerd:       {bg:"#FDEFD3",text:"#8A5300",dot:"#F2A43A"},
+  // Gereserveerd: magenta, een kleur die verder nergens in de planning voorkomt
+  Gereserveerd:       {bg:"#F9E1EE",text:"#8E1F5E",dot:"#C53D8C"},
   "Niet beschikbaar": {bg:"#FBDDDF",text:"#9B1C26",dot:"#D9363E"},
   Vakantie:           {bg:"#ECE6FC",text:"#5134A6",dot:"#8B6CD9"},
   Ziek:               {bg:"#ECEFF4",text:"#3F4A5A",dot:"#7A8699"},
@@ -652,9 +653,9 @@ export function dayBlockState(av:AvailEntry[],empId:string,date:string):AvailSta
 }
 // ===== KLEURBEHEER =====
 // Alle kleuren komen uit app_settings; zonder override geldt de standaardkleur.
-// Een eerder opgeslagen oude rode Bezet-kleur telt niet meer: dan de nieuwe standaardkleur
-const OUDE_BEZET="#e0402f";
-const eigenKleur=(s:AvailStatus,ov:Record<string,string>)=>s==="Bezet"&&String(ov[s]||"").toLowerCase()===OUDE_BEZET?"":ov[s];
+// Een eerder opgeslagen oude standaardkleur (Bezet rood, Gereserveerd oranje) telt niet meer: dan de nieuwe standaardkleur
+const OUDE_KLEUR:Partial<Record<AvailStatus,string>>={Bezet:"#e0402f",Gereserveerd:"#f2a43a"};
+const eigenKleur=(s:AvailStatus,ov:Record<string,string>)=>OUDE_KLEUR[s]&&String(ov[s]||"").toLowerCase()===OUDE_KLEUR[s]?"":ov[s];
 export function statusColorOf(s:AvailStatus,ov:Record<string,string>={}):string{return eigenKleur(s,ov)||AS[s].dot;}
 export function statusBgOf(s:AvailStatus,ov:Record<string,string>={}):string{const k=eigenKleur(s,ov);return k?k+"33":AS[s].bg;}
 export function absenceStyle(s:AvailStatus,ov:Record<string,string>={}):React.CSSProperties{
