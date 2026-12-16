@@ -86,7 +86,7 @@ function OpenProjectsPanelInner<P extends ProjectRecord>({
   }, [items, wnSort]);
 
   const countLabel = total !== undefined
-    ? `${total} werk${total !== 1 ? "en" : ""} · sleep naar een cel`
+    ? `${total} werk${total !== 1 ? "en" : ""}${afdelingen.length ? ` (alleen ${afdelingen.join(", ")}: zet de afdelingsknoppen bovenaan aan voor alles)` : ""} · sleep naar een cel`
     : "sleep naar een cel";
 
   return <div className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-hidden">
