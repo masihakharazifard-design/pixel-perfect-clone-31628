@@ -259,6 +259,8 @@ button[class*="bg-[#1E3A7B]"] { border-radius: 999px; }
 .mm-login-los > .bg-white.rounded-lg.border { background: #ffffff; border-color: transparent !important; border-radius: 16px; box-shadow: 0 24px 60px rgba(6, 14, 34, 0.45); }
 /* Personeelsplanning: elk blok even hoog (twee regels), zodat een meerdaagse balk overal even dik doorloopt */
 .mm-planblok { display: flex; align-items: center; gap: 2px; height: calc(2.4em + 6px); overflow: hidden; }
+/* Planningsblok met werknummer + omschrijving (2 regels): drie regels hoog */
+.mm-planblok.mm-planblok-werk { height: calc(3.6em + 6px); }
 /* Overal hetzelfde lettertype (Aptos): ook knoppen, invulvelden, keuzelijsten en meldingen */
 :where(button, input, select, textarea, optgroup, option) { font-family: var(--font-ui); }
 [data-sonner-toaster], [data-sonner-toast] { font-family: var(--font-ui) !important; }

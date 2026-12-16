@@ -1503,7 +1503,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     // Eigen scrolgebied: zo blijft de kopregel met de dagen bovenaan staan bij naar beneden scrollen
     <div className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-auto mm-tabel" style={{maxHeight:"calc(100vh - 210px)"}}>
       {/* Vaste tabelindeling: elke dag is even breed, lange teksten lopen nooit een kolom op */}
-      <table className={`text-xs ${view==="week"?"w-full":""}`} style={{tableLayout:"fixed",minWidth:`${NAAM_B+dates.length*(view==="week"?(smal?64:90):MONTH_COL_W)}px`,...(view==="maand"?{width:`${NAAM_B+dates.length*MONTH_COL_W}px`}:null)}}>
+      <table className={`text-xs ${view==="week"?"w-full":""}`} style={{tableLayout:"fixed",minWidth:`${NAAM_B+dates.length*(view==="week"?(smal?84:120):MONTH_COL_W)}px`,...(view==="maand"?{width:`${NAAM_B+dates.length*MONTH_COL_W}px`}:null)}}>
         <thead className="bg-[#F2F4F7] sticky top-0 z-10">
           <tr>
             <th className="px-2 sm:px-4 py-3 text-left text-[#5F6673] font-semibold sticky left-0 bg-[#F2F4F7] z-20" style={{width:NAAM_B}}>{smal?"Naam":"Medewerker"}</th>
@@ -1556,10 +1556,13 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
                   onMouseEnter={()=>{hoverBlokRef.current=row;}} onMouseLeave={()=>{if(hoverBlokRef.current?.id===row.id)hoverBlokRef.current=null;}}
                   onContextMenu={ev=>openCellMenu(ev,e.id,ds,row)}
                   onClick={ev=>{ev.stopPropagation();if(kopie){void dropOnCell(e.id,ds,kopie);return;}if(klikTimer.current)clearTimeout(klikTimer.current);klikTimer.current=setTimeout(()=>{klikTimer.current=null;onOpenProject(proj);},250);}}
-                  onDoubleClick={ev=>{ev.stopPropagation();if(klikTimer.current){clearTimeout(klikTimer.current);klikTimer.current=null;}openEditPlan(row);}} className={`mm-planblok text-white px-1 text-[10px] font-medium hover:opacity-80 transition-opacity w-full text-left cursor-grab active:cursor-grabbing ${dragBlock?.id===row.id?"opacity-50":""}`} style={{...blockStyle(row,proj),borderTopLeftRadius:seg.prev?0:4,borderBottomLeftRadius:seg.prev?0:4,borderTopRightRadius:seg.next?0:4,borderBottomRightRadius:seg.next?0:4}} title={blockTitle(row,proj)}>
+                  onDoubleClick={ev=>{ev.stopPropagation();if(klikTimer.current){clearTimeout(klikTimer.current);klikTimer.current=null;}openEditPlan(row);}} className={`mm-planblok mm-planblok-werk text-white px-1 text-[10px] font-medium hover:opacity-80 transition-opacity w-full text-left cursor-grab active:cursor-grabbing ${dragBlock?.id===row.id?"opacity-50":""}`} style={{...blockStyle(row,proj),borderTopLeftRadius:seg.prev?0:4,borderBottomLeftRadius:seg.prev?0:4,borderTopRightRadius:seg.next?0:4,borderBottomRightRadius:seg.next?0:4}} title={blockTitle(row,proj)}>
                     {row.isFirstOfDay&&!seg.prev&&<Star className="w-2.5 h-2.5 flex-shrink-0 mb-0.5" fill="currentColor"/>}
                     {regentBij(proj,row.date)&&<CloudRain className="w-3 h-3 flex-shrink-0 mb-0.5" aria-label="Regen verwacht" role="img"><title>Regen verwacht in {werkPlaats(proj)}</title></CloudRain>}
-                    <span className="min-w-0" style={TWO_LINES}>{seg.prev?"\u00A0":(proj.projectnaam||proj.werknummer||"")}</span>
+                    <span className="min-w-0 flex flex-col" style={{lineHeight:1.2}}>
+                      {proj.werknummer&&<span className="font-bold truncate">{proj.werknummer}</span>}
+                      <span style={TWO_LINES}>{proj.projectnaam||""}</span>
+                    </span>
                   </button>
 
                   {ps.length>1&&<span className="hidden group-hover:flex absolute -left-0.5 top-0 h-full flex-col justify-center">
