@@ -150,6 +150,7 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
       .sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999")||String(a.p.werknummer).localeCompare(String(b.p.werknummer)));
   },[projects,availability,laatsteImport]);
   const nipPlOpties=useMemo(()=>{const m=new Map<string,string>();nogInplannenAlle.forEach(({p})=>{const k=projectleiderKey(p,employees);if(k&&!m.has(k))m.set(k,plName(p,employees));});return [...m].sort((a,b)=>a[1].localeCompare(b[1],"nl"));},[nogInplannenAlle,employees]);
+  const [nipToon,setNipToon]=useState(100);
   const nogInplannen=useMemo(()=>nogInplannenAlle.filter(({p})=>(!nipRegio||regioVan(p)===nipRegio)&&(!nipAfd||getAllAfds(p).includes(nipAfd as Afdeling))&&(!nipPl||projectleiderKey(p,employees)===nipPl)),[nogInplannenAlle,nipRegio,nipAfd,nipPl,employees]);
   const nipSel=(v:string,set:(x:string)=>void,label:string,alle:string,opts:[string,string][])=><select value={v} onChange={e=>set(e.target.value)} aria-label={label} title={label}
     className={`py-1 px-1.5 text-xs rounded-[8px] border max-w-[9rem] focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${v?"border-[#1E3A7B] font-semibold bg-[#EEF1F5] text-[#23272F]":"border-[rgba(15,23,42,0.12)] bg-white text-[#5F6673]"}`}>
@@ -189,8 +190,9 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
           {nipSel(nipAfd,setNipAfd,"Filter op afdeling","Alle afdelingen",AFDS.map(a=>[a,a]))}
           {nipSel(nipPl,setNipPl,"Filter op projectleider","Alle projectleiders",nipPlOpties)}
         </div>
-        <div className="divide-y divide-[rgba(15,23,42,0.05)] max-h-[26rem] overflow-y-auto">
-          {nogInplannen.slice(0,50).map(({p,deadline})=>{
+        <div className="divide-y divide-[rgba(15,23,42,0.05)] max-h-[26rem] overflow-y-auto"
+          onScroll={ev=>{const el=ev.currentTarget;if(el.scrollTop+el.clientHeight>el.scrollHeight-200)setNipToon(n=>n<nogInplannen.length?n+100:n);}}>
+          {nogInplannen.slice(0,nipToon).map(({p,deadline})=>{
             const n=deadline?dagenTot(deadline):null;
             const label=n===null?"Geen deadline":n<0?`${-n} dag${n===-1?"":"en"} te laat`:n===0?"Deadline vandaag":`Nog ${n} dag${n===1?"":"en"}`;
             const stijl=n===null?"bg-[#ECEFF4] text-[#475569]":n<=0?"bg-[#FCE1DC] text-[#A42A1E]":n<=14?"bg-[#FDEFD3] text-[#8A5300]":"bg-[#ECEFF4] text-[#475569]";
@@ -204,7 +206,7 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
             </div>;
           })}
           {nogInplannen.length===0&&<p className="px-5 py-8 text-center text-sm text-[#5F6673]">{nogInplannenAlle.length?"Geen werken met deze filters.":"Alle werken met status O zijn ingepland."}</p>}
-          {nogInplannen.length>50&&<p className="px-5 py-2 text-xs text-[#5F6673]">En nog {nogInplannen.length-50} werken.</p>}
+          {nogInplannen.length>nipToon&&<button onClick={()=>setNipToon(n=>n+100)} className="w-full px-5 py-2 text-xs text-[#1E3A7B] font-semibold hover:bg-[#F2F4F7]">Meer laden (nog {nogInplannen.length-nipToon} werken)</button>}
         </div>
       </div>
       <WeerAdvies/>

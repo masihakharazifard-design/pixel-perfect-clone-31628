@@ -37,3 +37,16 @@ describe("regel nog in te plannen", () => {
     expect(isNogInTePlannen(w({ status: "Afgerond" }), g)).toBe(false);
   });
 });
+
+describe("oude deadlines", () => {
+  const w = (afloopdatum: string) => ({ id: "d" + afloopdatum, werknummer: "D" + afloopdatum, projectnaam: "x", statusExcel: "O", status: "Bevestigd", startdatum: "", afloopdatum }) as unknown as Project;
+  it("deadline in 2024/2025 of vóór 10-12-2026 valt weg, later of zonder deadline blijft", () => {
+    const g = new Set<string>();
+    expect(isNogInTePlannen(w("2024-05-01T17:00:00"), g)).toBe(false);
+    expect(isNogInTePlannen(w("2025-11-30T17:00:00"), g)).toBe(false);
+    expect(isNogInTePlannen(w("2026-12-09T17:00:00"), g)).toBe(false);
+    expect(isNogInTePlannen(w("2026-12-10T17:00:00"), g)).toBe(true);
+    expect(isNogInTePlannen(w("2027-02-01T17:00:00"), g)).toBe(true);
+    expect(isNogInTePlannen(w(""), g)).toBe(true);
+  });
+});
