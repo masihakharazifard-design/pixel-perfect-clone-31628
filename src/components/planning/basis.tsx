@@ -510,23 +510,28 @@ export function canonPl(naam:string):string{
 // op dit werk, op een (dubbel ingelezen) werk met hetzelfde werknummer, of een regel (ook Bezet/Gereserveerd)
 // waarvan de omschrijving het werknummer noemt (bijv. planning van een werk dat later opnieuw is ingelezen).
 const AFWEZIG_ST=new Set(["Vakantie","Ziek","Vrij","Niet beschikbaar","Beschikbaar"]);
+// Werknummer vergelijken zonder hoofdletters, spaties, punten en streepjes: "P25-0123" = "p25 0123" = "P250123"
+export const wnSleutel=(v:unknown)=>werkKey(v).replace(/[^a-z0-9]/g,"");
 export function geplandeWerken(availability:AvailEntry[]):Set<string>{
   const s=new Set<string>();
+  const voegWn=(wn:unknown)=>{const k=wnSleutel(wn);if(k)s.add("wn:"+k);};
   for(const a of availability){
     if(AFWEZIG_ST.has(a.status))continue;
     if(a.projectId&&a.status==="Ingepland"){
       s.add("id:"+a.projectId);
-      const p=getIndexedProject(a.projectId);const k=p?werkKey(p.werknummer):"";if(k)s.add("wn:"+k);
+      const p=getIndexedProject(a.projectId);if(p)voegWn(p.werknummer);
     }
     const note=String(a.note||"");
     if(note&&(a.projectId||a.status==="Bezet"||a.status==="Gereserveerd")){
       const eerste=note.split(" – ")[0].trim();
-      if(eerste&&getIndexedProjectsByWerknummer(eerste).length)s.add("wn:"+werkKey(eerste));
-      for(const m of note.matchAll(/\b\d{2,}[\d.\-/]*\d\b/g)){const k=werkKey(m[0]);if(k&&getIndexedProjectsByWerknummer(m[0]).length)s.add("wn:"+k);}
+      if(eerste&&getIndexedProjectsByWerknummer(eerste).length)voegWn(eerste);
+      // Werknummers in de tekst, ook met een letter ervoor (P250123, P25-0123)
+      for(const m of note.matchAll(/\b[A-Za-z]?\s?-?\d{2,}[\d.\-/]*\d\b/g)){const t=m[0].trim();if(getIndexedProjectsByWerknummer(t).length||getIndexedProjectsByWerknummer(t.replace(/\s|-/g,"")).length)voegWn(t);}
     }
   }
   return s;
 }
+export const isIngeplandWerk=(p:Project,gepland:Set<string>)=>gepland.has("id:"+p.id)||(!!wnSleutel(p.werknummer)&&gepland.has("wn:"+wnSleutel(p.werknummer)));
 /** DE regel voor "Nog in te plannen", in alle lijsten gelijk:
  *  alleen werken met Excel-status O (uit de laatste import) die nog nergens in de personeelsplanning staan.
  *  Niet op O, al ingepland, of al in uitvoering/afgerond/gefactureerd = niet in de lijst. */
@@ -543,7 +548,6 @@ export function isNogInTePlannen(p:Project,gepland:Set<string>,laatsteImport="")
   if(p.status==="In uitvoering"||p.status==="Afgerond"||p.status==="Gefactureerd")return false;
   return !isIngeplandWerk(p,gepland);
 }
-export const isIngeplandWerk=(p:Project,gepland:Set<string>)=>gepland.has("id:"+p.id)||(!!werkKey(p.werknummer)&&gepland.has("wn:"+werkKey(p.werknummer)));
 export function projectleiderKey(p:Project,employees:Employee[]):string{return canonPl(plName(p,employees));}
 // Projectleiderkleuren: vaste reeks die duidelijk afwijkt van de afdelingskleuren
 // (Stoffering turquoise, Schilderwerk koraal, Zonwering oranje), zodat het tweede kleurvlak altijd opvalt.

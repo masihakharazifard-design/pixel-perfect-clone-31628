@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { projectIndex, geplandeWerken, isIngeplandWerk, isNogInTePlannen, type Project, type AvailEntry } from "./basis";
 
 const werk = (id: string, werknummer: string) => ({ id, werknummer, projectnaam: "x", statusExcel: "O" }) as unknown as Project;
@@ -6,7 +6,7 @@ const rij = (x: Partial<AvailEntry>) => ({ id: Math.random().toString(), employe
 
 describe("al ingepland = niet meer bij nog in te plannen", () => {
   const a = werk("a", "2026-100"), dubbel = werk("b", "2026-100"), c = werk("c", "2026-200"), d = werk("d", "2026-300");
-  projectIndex.rebuildProjectIndex([a, dubbel, c, d]);
+  beforeAll(() => projectIndex.rebuildProjectIndex([a, dubbel, c, d]));
   it("ingepland op het werk zelf", () => {
     expect(isIngeplandWerk(c, geplandeWerken([rij({ projectId: "c" })]))).toBe(true);
     expect(isIngeplandWerk(d, geplandeWerken([rij({ projectId: "c" })]))).toBe(false);
@@ -60,5 +60,19 @@ describe("oude werknummers P24/P25", () => {
     expect(isNogInTePlannen(w("P 25.001"), g)).toBe(false);
     expect(isNogInTePlannen(w("P260012"), g)).toBe(true);
     expect(isNogInTePlannen(w("2025-001"), g)).toBe(true);
+  });
+});
+
+describe("P-werknummers ingepland", () => {
+  const w = (id: string, werknummer: string) => ({ id, werknummer, projectnaam: "x", statusExcel: "O", status: "Bevestigd", startdatum: "", afloopdatum: "" }) as unknown as Project;
+  const p1 = w("p1", "P260123"), p1b = w("p1b", "P26-0123"), p2 = w("p2", "P260456"), p3 = w("p3", "P260789");
+  beforeAll(() => projectIndex.rebuildProjectIndex([p1, p1b, p2, p3]));
+  const r = (x: Partial<AvailEntry>) => ({ id: "r" + Math.random(), employeeId: "e", date: "2026-12-16", startTime: "07:30", endTime: "16:00", status: "Ingepland", ...x }) as AvailEntry;
+  it("zelfde werknummer anders geschreven telt als ingepland", () => {
+    expect(isIngeplandWerk(p1b, geplandeWerken([r({ projectId: "p1" })]))).toBe(true);
+  });
+  it("P-werknummer in de omschrijving van een planning op een verdwenen werk", () => {
+    expect(isNogInTePlannen(p2, geplandeWerken([r({ projectId: "weg", note: "Schilderen P260456 kozijnen" })]))).toBe(false);
+    expect(isNogInTePlannen(p3, geplandeWerken([r({ projectId: "weg", note: "Schilderen P260456 kozijnen" })]))).toBe(true);
   });
 });
