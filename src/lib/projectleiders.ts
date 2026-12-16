@@ -1,6 +1,29 @@
 // Projectleiders: afkortingen (uit Excel "Projectl.") → volledige naam.
 // Vaste standaardlijst; aan te vullen/wijzigen via Instellingen → Projectleiders (settings.projectleiderNamen).
-export const DEFAULT_PL_NAMEN: Record<string, string> = { RV: "Ronald Voermans", CB: "Cris Bruin", DDH: "Dennis de Haan", RSC: "Rick Schwickard", RDE: "Rick Deltenre" };
+export const DEFAULT_PL_NAMEN: Record<string, string> = {
+  RV: "Ronald Voermans", CB: "Cris Bruin", DGR: "Dennis Groeneveld", DDH: "Dennis de Haan", RSC: "Rick Schwickard",
+  ET: "Ewout Teunissen", RDE: "Rick Deltenre", RD: "Rick Deltenre", RSA: "Ryan Santos St' Aubyn", TA: "Ties Adank", MC: "Michael Coolen",
+  YBA: "Youri Bakkers", PR: "Peter Roomenburg", MVL: "Mark van Lingen", ML: "Mark van Lingen", HR: "Hendrik Reitsma", AK: "Audrey Kool",
+};
+/** Herkenbare stukjes naam: komt dit (zonder hoofdletters) ergens in de naam voor, dan is het deze projectleider. */
+export const PL_TREFWOORDEN: [RegExp, string][] = [
+  [/schwickard/i, "Rick Schwickard"],
+  [/deltenre/i, "Rick Deltenre"],
+  [/santos|aubyn/i, "Ryan Santos St' Aubyn"],
+  [/dubbelman/i, "Richard Dubbelman"],
+  [/lingen/i, "Mark van Lingen"],
+  [/groene?veld/i, "Dennis Groeneveld"],
+  [/voermans/i, "Ronald Voermans"],
+  [/teunissen/i, "Ewout Teunissen"],
+  [/adank/i, "Ties Adank"],
+  [/coolen/i, "Michael Coolen"],
+  [/bakkers/i, "Youri Bakkers"],
+  [/roomenburg/i, "Peter Roomenburg"],
+  [/reitsma/i, "Hendrik Reitsma"],
+  [/\bbruin\b/i, "Cris Bruin"],
+  [/\bde haan\b/i, "Dennis de Haan"],
+  [/\bkool\b/i, "Audrey Kool"],
+];
 
 export function normPlAliases(m: Record<string, string>): Record<string, string> {
   const o: Record<string, string> = {};
@@ -51,6 +74,8 @@ export function eenPlNaam(raw: unknown, aliases: Record<string, string>): string
   const alias = aliases[r.toUpperCase()];
   if (alias) return alias;
   const t = zonderTitel(r);
+  const trefwoord = PL_TREFWOORDEN.find(([re]) => re.test(t));
+  if (trefwoord) return trefwoord[1];
   const bekend = [...new Set(Object.values(aliases))];
   const exact = bekend.find((n) => n.toLowerCase() === t.toLowerCase());
   if (exact) return exact;

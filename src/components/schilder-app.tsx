@@ -1,3 +1,4 @@
+import { VersieCheck } from "@/components/versie-check";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Camera, CheckCircle2, Flag, ChevronLeft, ChevronRight, CloudRain, Download, FileText, HelpCircle, Loader2, LogOut, MapPin, MessageSquarePlus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -306,6 +307,7 @@ export default function SchilderApp({ employeeId, onTerug }: { employeeId?: stri
 
   const paginaNaam = tab === "planning" ? "Mijn planning" : tab === "agenda" ? "Agenda" : "Uren";
   return <div className="min-h-screen bg-[#EEF1F5]" style={{ fontFamily: "var(--font-ui)" }}>
+    {!onTerug&&<VersieCheck />}
     {rondleiding.open && !laden && <Rondleiding onSluit={rondleiding.sluiten} />}
     {feedbackOpen && <FeedbackVenster pagina={paginaNaam} onSluit={() => setFeedbackOpen(false)} onVerstuurd={() => setFeedbackVersie((v) => v + 1)} />}
     <header className="bg-white border-b border-[rgba(15,23,42,0.06)] sticky top-0 z-10">

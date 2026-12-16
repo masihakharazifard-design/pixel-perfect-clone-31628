@@ -24,6 +24,7 @@ import { ProjectForm, ProjectDetail } from "@/components/planning/werk";
 import { EmployeeForm, NAV_ITEMS, PLANNER_NAV_ITEMS, ADMIN_NAV_ITEMS, Sidebar, MobileTopBar, Dashboard, projStraat, projPlaatsObj, NotitieNaVerslepen, ProjectenView } from "@/components/planning/schermen";
 import { AgendaView } from "@/components/planning/agenda";
 import { AbsenceDraft, PersoneelsplanningView, PlanEmployeeModal } from "@/components/planning/personeelsplanning";
+import { VersieCheck } from "@/components/versie-check";
 import { ProjectleidersView } from "@/components/planning/projectleiders-view";
 import { NotitiesView, MedewerkersView, InstellingenView, diffSettings } from "@/components/planning/beheer";
 
@@ -729,7 +730,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
 
   return <DeptColorCtx.Provider value={settings.deptColors}>
     <div className="flex h-screen mm-achtergrond overflow-hidden md:p-3 md:gap-3" style={{fontFamily:"var(--font-ui)"}}>
-      <NotitieNaVerslepen/>
+      <NotitieNaVerslepen/><VersieCheck/>
       <Sidebar active={nav} onNav={setNav} mobileOpen={mobileMenuOpen} onMobileClose={()=>setMobileMenuOpen(false)}/>
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden mm-werkvlak md:rounded-[28px]">
         <MobileTopBar onOpenMenu={()=>setMobileMenuOpen(true)} nav={nav}/>
