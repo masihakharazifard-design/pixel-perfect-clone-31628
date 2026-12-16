@@ -12,13 +12,13 @@ import { loadAll, upsertRow, upsertRows, deleteRow, deleteRows, loadProjectMetaB
 import { DEMO_MODE } from "@/lib/demo-mode";
 import { toDateStr } from "@/lib/werkdagen";
 import { useAuth } from "@/components/auth-gate";
-import { werkKey, type ImportRow } from "@/lib/excel-parse";
+import { type ImportRow } from "@/lib/excel-parse";
 import { useProjectIndexVersion } from "@/lib/project-index";
 import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { FacturatieView } from "@/components/facturatie-view";
 import { createIndexFacturatieProvider, type FacturatieProvider } from "@/lib/facturatie-query";
 import { listTakenForProjects } from "@/lib/store";
-import { GebruikersbeheerView, Nav, Afdeling, ProjectStatus, Project, projectIndex, getIndexedProject, searchIndexedProjects, Employee, AvailEntry, setWerkdag, AppSettings, DEFAULT_DC, DC, verzachtOudeKleuren, DeptColorCtx, INIT_SETTINGS, SB, STATS, TODAY_STR, validDate, datePart, nid, setProjectleiderAliases, plName, projectleiderKey, getDatesInRange, getAllAfds, primaryAfd, projectPlans, werkEmpIds, planPeriod, buildProjectPlanRows, planningNaarPeriode, werkPlaats, werkLabel, Modal, defaultStartFor, WORKDAY_END } from "@/components/planning/basis";
+import { wnSleutel, GebruikersbeheerView, Nav, Afdeling, ProjectStatus, Project, projectIndex, getIndexedProject, searchIndexedProjects, Employee, AvailEntry, setWerkdag, AppSettings, DEFAULT_DC, DC, verzachtOudeKleuren, DeptColorCtx, INIT_SETTINGS, SB, STATS, TODAY_STR, validDate, datePart, nid, setProjectleiderAliases, plName, projectleiderKey, getDatesInRange, getAllAfds, primaryAfd, projectPlans, werkEmpIds, planPeriod, buildProjectPlanRows, planningNaarPeriode, werkPlaats, werkLabel, Modal, defaultStartFor, WORKDAY_END } from "@/components/planning/basis";
 import { VacationImportModal } from "@/components/planning/importeren";
 import { ProjectForm, ProjectDetail } from "@/components/planning/werk";
 import { EmployeeForm, NAV_ITEMS, PLANNER_NAV_ITEMS, ADMIN_NAV_ITEMS, Sidebar, MobileTopBar, Dashboard, projStraat, projPlaatsObj, NotitieNaVerslepen, ProjectenView } from "@/components/planning/schermen";
@@ -216,7 +216,7 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
     const norm=(s?:string)=>String(s||"").toLowerCase().replace(/\s+/g," ").trim();
     const map=new Map<string,Project[]>();
     projects.forEach(p=>{
-      const nr=werkKey(p.werknummer);
+      const nr=wnSleutel(p.werknummer);
       const k=nr?"nr:"+nr:["",norm(p.projectnaam),norm(p.opdrachtgever),norm(projStraat(p)),norm(projPlaatsObj(p))].join("|");
       map.set(k,[...(map.get(k)||[]),p]);
     });
@@ -583,7 +583,14 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
     const ok=await persistPlanning(nextAvail,[],[id],"planning_verwijderd",pid&&rest.length===0?"":"Planning verwijderd.");
   };
 
+  const importBezig=useRef(false);
   const handleImport=async(rows:ImportRow[])=>{
+    // Twee keer snel achter elkaar inlezen (dubbelklik) maakte dubbele werken: tweede keer negeren
+    if(importBezig.current){toast.info("Het inlezen is al bezig.");return;}
+    importBezig.current=true;
+    try{await handleImportInner(rows);}finally{importBezig.current=false;}
+  };
+  const handleImportInner=async(rows:ImportRow[])=>{
     // Elke import krijgt een eigen stempel. Openstaande werken toont alleen werken uit de nieuwste lijst.
     const importId=new Date().toISOString();
     const createProjectFromImportRow=(r:ImportRow):Project=>{
@@ -623,14 +630,24 @@ function PlanningBord({onAlsSchilder}:{onAlsSchilder:(employeeId:string)=>void})
     // Nieuwe werken toevoegen. Bestaande werken (match op Werknr.) blijven staan; alleen de
     // velden die uit Excel komen (status, vestiging, A/R, calculatiecode) worden bijgewerkt,
     // zodat bijv. een werk dat in Excel op "O" is gezet ook bij Openstaande werken verschijnt.
-    const next=[...projects];
+    // Vergelijken met de werken zoals ze NU in de database staan, niet alleen met wat dit scherm
+    // kent: een collega (of een ander tabblad) kan net werken hebben ingelezen. Anders worden die
+    // werken nog een keer aangemaakt = dubbele werken.
+    let basis=projects;
+    try{
+      const vers=(await loadAll<Project,Employee,AvailEntry,AppSettings>()).projects;
+      const bekend=new Set(projects.map(p=>p.id));
+      const extra=vers.filter(p=>!bekend.has(p.id));
+      if(extra.length)basis=[...projects,...extra];
+    }catch{/* offline: dan met de eigen lijst vergelijken */}
+    const next=[...basis];
     const bekendeNrs=new Set<string>();
     const posPerNr=new Map<string,number[]>();
-    next.forEach((p,i)=>{const nr=werkKey(p.werknummer);if(nr){bekendeNrs.add(nr);posPerNr.set(nr,[...(posPerNr.get(nr)||[]),i]);}});
+    next.forEach((p,i)=>{const nr=wnSleutel(p.werknummer);if(nr){bekendeNrs.add(nr);posPerNr.set(nr,[...(posPerNr.get(nr)||[]),i]);}});
     const changedMap=new Map<string,Project>();
     let nieuw=0,overgeslagen=0,bijgewerkt=0;
     rows.forEach(r=>{
-      const nr=werkKey(r.werknummer);
+      const nr=wnSleutel(r.werknummer);
       if(nr&&bekendeNrs.has(nr)){
         const excel:Partial<Project>={statusExcel:r.statusRaw||"",vestiging:r.vestiging||"",ar:r.ar||"",calculatiecode:r.calculatiecode||""};
         let raak=false;
