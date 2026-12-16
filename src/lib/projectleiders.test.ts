@@ -25,7 +25,7 @@ describe("vaste projectleiders (lijst december 2026)", () => {
     ["Dhr. R. Schwickard", "Rick Schwickard"], ["ET", "Ewout Teunissen"], ["Deltenre", "Rick Deltenre"],
     ["RSA", "Ryan Santos St' Aubyn"], ["R. Santos", "Ryan Santos St' Aubyn"], ["De heer R. St' Aubyn", "Ryan Santos St' Aubyn"],
     ["TA", "Ties Adank"], ["MC", "Michael Coolen"], ["YBA", "Youri Bakkers"], ["PR", "Peter Roomenburg"],
-    ["R. Dubbelman", "Richard Dubbelman"], ["RV", "Ronald Voermans"], ["MVL", "Mark van Lingen"], ["ML", "Mark van Lingen"],
+    ["R. Dubbelman", "Richard Dubbelman"], ["RD", "Richard Dubbelman"], ["RV", "Ronald Voermans"], ["MVL", "Mark van Lingen"], ["ML", "Mark van Lingen"],
     ["M. van Lingen", "Mark van Lingen"], ["HR", "Hendrik Reitsma"], ["AK", "Audrey Kool"],
   ];
   it.each(gevallen)("%s → %s", (in_, uit) => expect(eenPlNaam(in_, a)).toBe(uit));

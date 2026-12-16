@@ -9,8 +9,9 @@ import { useProjectIndexVersion } from "@/lib/project-index";
 import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { createIndexOpenProjectsProvider, type OpenProjectsProvider } from "@/lib/open-projects";
 import { OpenProjectsPanel } from "@/components/open-projects-panel";
-import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal, werkPlaats } from "./basis";
+import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal, werkPlaats, plAliases, canonPl } from "./basis";
 import { weerVoor } from "@/components/weer-advies";
+import { PL_TREFWOORDEN } from "@/lib/projectleiders";
 import { vraagNotitie } from "./schermen";
 
 // ===== MEDEWERKER INPLANNEN =====
@@ -31,18 +32,20 @@ export function EmployeePicker({employees,value,onChange}:{employees:Employee[];
 function PlMultiFilter({opties,waarden,onChange}:{opties:string[];waarden:string[];onChange:(v:string[])=>void}){
   const [open,setOpen]=useState(false);const [q,setQ]=useState("");
   const ref=useRef<HTMLDivElement>(null);
+  const [pos,setPos]=useState<{left:number;top:number}|null>(null);
+  const openen=()=>{const r=ref.current?.getBoundingClientRect();if(r)setPos({left:Math.max(8,Math.min(r.left,window.innerWidth-264)),top:r.bottom+4});setOpen(o=>!o);};
   useEffect(()=>{if(!open)return;const h=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node))setOpen(false);};document.addEventListener("mousedown",h);return()=>document.removeEventListener("mousedown",h);},[open]);
   const zicht=q.trim()?opties.filter(o=>o.toLowerCase().includes(q.trim().toLowerCase())):opties;
   const label=waarden.length===0?"Alle projectleiders":waarden.length===1?waarden[0]:`${waarden.length} projectleiders`;
   return <div ref={ref} className="relative">
-    <button type="button" onClick={()=>setOpen(o=>!o)} aria-label="Filter op projectleiders" aria-expanded={open}
+    <button type="button" onClick={openen} aria-label="Filter op projectleiders" aria-expanded={open}
       className={`py-1.5 px-2 text-xs rounded-[10px] border inline-flex items-center gap-1 max-w-[14rem] ${waarden.length?"border-[#1E3A7B] text-[#23272F] font-semibold bg-[#EEF1F5]":"border-[rgba(15,23,42,0.12)] text-[#5F6673] bg-white"}`}>
       <span className="truncate">{label}</span><ChevronDown className="w-3 h-3 flex-shrink-0"/>
     </button>
-    {open&&<div className="absolute left-0 top-full mt-1 z-50 w-64 bg-white rounded-md border border-[rgba(15,23,42,0.12)] shadow-lg p-2 space-y-1">
+    {open&&<div style={pos?{left:pos.left,top:pos.top}:undefined} className="fixed z-[60] w-64 bg-white rounded-md border border-[rgba(15,23,42,0.12)] shadow-lg p-2 space-y-1">
       <input autoFocus value={q} onChange={e=>setQ(e.target.value)} placeholder="Zoek projectleider…" aria-label="Zoek projectleider"
         className="w-full px-2 py-1 text-xs border border-[rgba(15,23,42,0.15)] rounded-md outline-none focus:border-[#1E3A7B]"/>
-      {waarden.length>0&&<button type="button" onClick={()=>onChange([])} className="text-[11px] text-[#1E3A7B] hover:underline px-1">Selectie wissen ({waarden.length})</button>}
+      {waarden.length>0&&<button type="button" onClick={()=>onChange([])} className="block text-[11px] text-[#1E3A7B] hover:underline px-1">Selectie wissen ({waarden.length})</button>}
       <div className="max-h-64 overflow-y-auto">
         {zicht.length===0&&<p className="text-xs text-[#5F6673] px-1 py-1">Niets gevonden</p>}
         {zicht.map(o=><label key={o} className="flex items-center gap-2 text-xs text-[#23272F] px-1 py-1 cursor-pointer hover:bg-[#F2F4F7] rounded">
@@ -786,6 +789,9 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   const {plOptions,plSchilder}=useMemo(()=>{
     const s=new Set<string>(),sw=new Set<string>();
     avIdx.planByProjectId.forEach((_rows,pid)=>{const p=getIndexedProject(pid);if(p){const n=projectleiderKey(p,employees);if(n){s.add(n);if(isSchilderwerk(p))sw.add(n);}}});
+    // Alle projectleiders tonen, ook wie in deze periode niets ingepland heeft: de vaste lijst + alle werken
+    Object.values(plAliases).forEach(n=>s.add(canonPl(n)));PL_TREFWOORDEN.forEach(([,n])=>s.add(canonPl(n)));
+    for(const id of projectIndex.getOrder()){const p=getIndexedProject(id);if(p&&p.status!=="Gefactureerd"){const n=projectleiderKey(p,employees);if(n)s.add(n);}}
     const sort=(x:Set<string>)=>[...x].sort((a,b)=>a.localeCompare(b,"nl"));
     return {plOptions:sort(s),plSchilder:sort(sw)};
   },[avIdx,projVersion,employees]);

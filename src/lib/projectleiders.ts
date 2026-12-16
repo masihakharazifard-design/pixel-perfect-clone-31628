@@ -2,7 +2,7 @@
 // Vaste standaardlijst; aan te vullen/wijzigen via Instellingen → Projectleiders (settings.projectleiderNamen).
 export const DEFAULT_PL_NAMEN: Record<string, string> = {
   RV: "Ronald Voermans", CB: "Cris Bruin", DGR: "Dennis Groeneveld", DDH: "Dennis de Haan", RSC: "Rick Schwickard",
-  ET: "Ewout Teunissen", RDE: "Rick Deltenre", RD: "Rick Deltenre", RSA: "Ryan Santos St' Aubyn", TA: "Ties Adank", MC: "Michael Coolen",
+  ET: "Ewout Teunissen", RDE: "Rick Deltenre", RD: "Richard Dubbelman", RSA: "Ryan Santos St' Aubyn", TA: "Ties Adank", MC: "Michael Coolen",
   YBA: "Youri Bakkers", PR: "Peter Roomenburg", MVL: "Mark van Lingen", ML: "Mark van Lingen", HR: "Hendrik Reitsma", AK: "Audrey Kool",
 };
 /** Herkenbare stukjes naam: komt dit (zonder hoofdletters) ergens in de naam voor, dan is het deze projectleider. */
