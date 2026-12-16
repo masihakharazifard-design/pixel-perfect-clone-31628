@@ -8,7 +8,7 @@ import { loadProjectMeta, saveProjectMeta, EMPTY_META } from "@/lib/store";
 import { useAuth } from "@/components/auth-gate";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { werkKey, type ImportRow } from "@/lib/excel-parse";
-import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, geplandeWerken, isNogInTePlannen, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, projectleiderKey, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
+import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, geplandeWerken, isNogInTePlannen, isIngeplandWerk, wnSleutel, NIP_OUDE_WERKNUMMERS, NIP_DEADLINE_VANAF, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, projectleiderKey, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
 import { PAGE_SIZE, ExcelImportModal } from "./importeren";
 
 // ===== EMPLOYEE FORM =====
@@ -150,6 +150,28 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
   },[projects,availability,laatsteImport]);
   const nipPlOpties=useMemo(()=>{const m=new Map<string,string>();nogInplannenAlle.forEach(({p})=>{const k=projectleiderKey(p,employees);if(k&&!m.has(k))m.set(k,plName(p,employees));});return [...m].sort((a,b)=>a[1].localeCompare(b[1],"nl"));},[nogInplannenAlle,employees]);
   const [nipToon,setNipToon]=useState(100);
+  // Uitsplitsing: waar komen de werken in "Nog in te plannen" vandaan (en wat is eruit gelaten)?
+  const nipUitleg=useMemo(()=>{
+    const gepland=geplandeWerken(availability);
+    const isO=(p:Project)=>String(p.statusExcel||"").trim().toUpperCase()==="O";
+    const alleO=projects.filter(isO);
+    const inLaatste=laatsteImport?alleO.filter(p=>p.laatsteImport===laatsteImport):alleO;
+    const dl=(p:Project)=>validDate(p.afloopdatum)?datePart(p.afloopdatum):validDate(p.startdatum)?datePart(p.startdatum):"";
+    let oudNr=0,oudeDl=0,status=0,ingepland=0;
+    inLaatste.forEach(p=>{
+      if(NIP_OUDE_WERKNUMMERS.test(String(p.werknummer||"")))oudNr++;
+      else if(dl(p)&&dl(p)<NIP_DEADLINE_VANAF)oudeDl++;
+      else if(p.status==="In uitvoering"||p.status==="Afgerond"||p.status==="Gefactureerd")status++;
+      else if(isIngeplandWerk(p,gepland))ingepland++;
+    });
+    const over=nogInplannenAlle.map(x=>x.p);
+    const perBegin=new Map<string,number>();
+    over.forEach(p=>{const b=(String(p.werknummer||"").trim().toUpperCase().match(/^[A-Z]*\d{0,2}/)?.[0])||"(geen werknummer)";perBegin.set(b,(perBegin.get(b)||0)+1);});
+    const nrTel=new Map<string,number>();over.forEach(p=>{const k=wnSleutel(p.werknummer);if(k)nrTel.set(k,(nrTel.get(k)||0)+1);});
+    return{alleO:alleO.length,uitOudereLijst:alleO.length-inLaatste.length,inLaatste:inLaatste.length,oudNr,oudeDl,status,ingepland,
+      over:over.length,zonderDatum:over.filter(p=>!dl(p)).length,dubbel:[...nrTel.values()].filter(n=>n>1).reduce((a,n)=>a+n-1,0),
+      perBegin:[...perBegin].sort((a,b)=>b[1]-a[1]).slice(0,8)};
+  },[projects,availability,laatsteImport,nogInplannenAlle]);
   const nogInplannen=useMemo(()=>nogInplannenAlle.filter(({p})=>(!nipRegio||regioVan(p)===nipRegio)&&(!nipAfd||getAllAfds(p).includes(nipAfd as Afdeling))&&(!nipPl||projectleiderKey(p,employees)===nipPl)),[nogInplannenAlle,nipRegio,nipAfd,nipPl,employees]);
   const nipSel=(v:string,set:(x:string)=>void,label:string,alle:string,opts:[string,string][])=><select value={v} onChange={e=>set(e.target.value)} aria-label={label} title={label}
     className={`py-1 px-1.5 text-xs rounded-[8px] border max-w-[9rem] focus:outline-none focus:ring-1 focus:ring-[#1E3A7B]/50 ${v?"border-[#1E3A7B] font-semibold bg-[#EEF1F5] text-[#23272F]":"border-[rgba(15,23,42,0.12)] bg-white text-[#5F6673]"}`}>
@@ -183,6 +205,17 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
           <h3 className="text-base leading-[22px] font-semibold text-[#23272F]">Nog in te plannen{nogInplannen.length>0&&<span className="ml-1.5 text-xs font-medium text-[#5F6673]">({nogInplannen.length})</span>}</h3>
           <button onClick={()=>onNav("personeelsplanning")} className="text-xs text-[#1E3A7B] hover:underline">Naar personeelsplanning</button>
         </div>
+        <details className="px-4 md:px-5 py-2 border-b border-[rgba(15,23,42,0.06)] text-xs text-[#5F6673]">
+          <summary className="cursor-pointer text-[#1E3A7B] font-semibold">Waar komen deze {nipUitleg.over} werken vandaan?</summary>
+          <ul className="mt-2 space-y-0.5">
+            <li>Werken met status O in de app: <b>{nipUitleg.alleO}</b></li>
+            {laatsteImport?<li>Niet meer in de laatste Excel-lijst ({fmtDate(laatsteImport)}), weggelaten: <b>{nipUitleg.uitOudereLijst}</b></li>
+              :<li className="text-[#A42A1E]">Er is nog nooit een Excel-lijst met datum ingelezen: alle O-werken tellen mee, ook uit oude lijsten.</li>}
+            <li>Weggelaten: P24/P25: <b>{nipUitleg.oudNr}</b> · deadline vóór {fmtDate(NIP_DEADLINE_VANAF)}: <b>{nipUitleg.oudeDl}</b> · al in uitvoering/afgerond: <b>{nipUitleg.status}</b> · al ingepland: <b>{nipUitleg.ingepland}</b></li>
+            <li>Over: <b>{nipUitleg.over}</b>, waarvan zonder datum: <b>{nipUitleg.zonderDatum}</b>{nipUitleg.dubbel>0&&<> · dubbel (zelfde werknummer): <b>{nipUitleg.dubbel}</b></>}</li>
+            <li>Werknummers beginnen met: {nipUitleg.perBegin.map(([b,n])=><span key={b} className="inline-block mr-2"><b>{b}</b>… {n}</span>)}</li>
+          </ul>
+        </details>
         <div className="px-4 md:px-5 py-2 border-b border-[rgba(15,23,42,0.06)] flex gap-2 flex-wrap">
           {nipSel(nipRegio,setNipRegio,"Filter op regio","Alle regio's",REGIOS.map(r=>[r,r]))}
           {nipSel(nipAfd,setNipAfd,"Filter op afdeling","Alle afdelingen",AFDS.map(a=>[a,a]))}
