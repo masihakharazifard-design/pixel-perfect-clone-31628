@@ -46,7 +46,7 @@ function PlMultiFilter({opties,waarden,onChange}:{opties:string[];waarden:string
       <input autoFocus value={q} onChange={e=>setQ(e.target.value)} placeholder="Zoek projectleider…" aria-label="Zoek projectleider"
         className="w-full px-2 py-1 text-xs border border-[rgba(15,23,42,0.15)] rounded-md outline-none focus:border-[#1E3A7B]"/>
       {waarden.length>0&&<button type="button" onClick={()=>onChange([])} className="block text-[11px] text-[#1E3A7B] hover:underline px-1">Selectie wissen ({waarden.length})</button>}
-      <div className="max-h-64 overflow-y-auto">
+      <div className="overflow-y-auto" style={{maxHeight:"min(70vh,560px)"}}>
         {zicht.length===0&&<p className="text-xs text-[#5F6673] px-1 py-1">Niets gevonden</p>}
         {zicht.map(o=><label key={o} className="flex items-center gap-2 text-xs text-[#23272F] px-1 py-1 cursor-pointer hover:bg-[#F2F4F7] rounded">
           <input type="checkbox" checked={waarden.includes(o)} onChange={()=>onChange(waarden.includes(o)?waarden.filter(v=>v!==o):[...waarden,o])} className="accent-[#1E3A7B]"/>{o}
