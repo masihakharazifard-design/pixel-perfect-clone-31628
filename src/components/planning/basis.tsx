@@ -179,7 +179,8 @@ export const AS:Record<AvailStatus,{bg:string;text:string;dot:string}> = {
   Gereserveerd:       {bg:"#F9E1EE",text:"#8E1F5E",dot:"#C53D8C"},
   "Niet beschikbaar": {bg:"#FBDDDF",text:"#9B1C26",dot:"#D9363E"},
   Vakantie:           {bg:"#ECE6FC",text:"#5134A6",dot:"#8B6CD9"},
-  Ziek:               {bg:"#ECEFF4",text:"#3F4A5A",dot:"#7A8699"},
+  // Ziek: bijna zwart, duidelijk anders dan Vrij (lichtgrijs)
+  Ziek:               {bg:"#E3E6E8",text:"#263238",dot:"#263238"},
   Vrij:               {bg:"#F1F3F6",text:"#3F4A5A",dot:"#A3ACBA"},
 };
 // Feestdagen worden per jaar berekend (src/lib/feestdagen.ts); deze lijst dekt een ruime periode rond vandaag.
@@ -654,7 +655,7 @@ export function dayBlockState(av:AvailEntry[],empId:string,date:string):AvailSta
 // ===== KLEURBEHEER =====
 // Alle kleuren komen uit app_settings; zonder override geldt de standaardkleur.
 // Een eerder opgeslagen oude standaardkleur (Bezet rood, Gereserveerd oranje) telt niet meer: dan de nieuwe standaardkleur
-const OUDE_KLEUR:Partial<Record<AvailStatus,string>>={Bezet:"#e0402f",Gereserveerd:"#f2a43a"};
+const OUDE_KLEUR:Partial<Record<AvailStatus,string>>={Bezet:"#e0402f",Gereserveerd:"#f2a43a",Ziek:"#7a8699"};
 const eigenKleur=(s:AvailStatus,ov:Record<string,string>)=>OUDE_KLEUR[s]&&String(ov[s]||"").toLowerCase()===OUDE_KLEUR[s]?"":ov[s];
 export function statusColorOf(s:AvailStatus,ov:Record<string,string>={}):string{return eigenKleur(s,ov)||AS[s].dot;}
 export function statusBgOf(s:AvailStatus,ov:Record<string,string>={}):string{const k=eigenKleur(s,ov);return k?k+"33":AS[s].bg;}
