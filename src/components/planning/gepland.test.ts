@@ -50,3 +50,15 @@ describe("oude deadlines", () => {
     expect(isNogInTePlannen(w(""), g)).toBe(true);
   });
 });
+
+describe("oude werknummers P24/P25", () => {
+  const w = (werknummer: string) => ({ id: "w" + werknummer, werknummer, projectnaam: "x", statusExcel: "O", status: "Bevestigd", startdatum: "", afloopdatum: "" }) as unknown as Project;
+  it("P24 en P25 vallen weg, P26 en andere blijven", () => {
+    const g = new Set<string>();
+    expect(isNogInTePlannen(w("P240123"), g)).toBe(false);
+    expect(isNogInTePlannen(w("p25-0456"), g)).toBe(false);
+    expect(isNogInTePlannen(w("P 25.001"), g)).toBe(false);
+    expect(isNogInTePlannen(w("P260012"), g)).toBe(true);
+    expect(isNogInTePlannen(w("2025-001"), g)).toBe(true);
+  });
+});

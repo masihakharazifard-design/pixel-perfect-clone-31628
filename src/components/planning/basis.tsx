@@ -532,10 +532,13 @@ export function geplandeWerken(availability:AvailEntry[]):Set<string>{
  *  Niet op O, al ingepland, of al in uitvoering/afgerond/gefactureerd = niet in de lijst. */
 /** Werken met een deadline vóór deze datum zijn oud en tellen niet als "nog in te plannen". */
 export const NIP_DEADLINE_VANAF="2026-12-10";
+export const NIP_OUDE_WERKNUMMERS=/^\s*P\s*-?\s*2[45]/i;
 export function isNogInTePlannen(p:Project,gepland:Set<string>,laatsteImport=""):boolean{
   if(String(p.statusExcel||"").trim().toUpperCase()!=="O")return false;
   const deadline=validDate(p.afloopdatum)?datePart(p.afloopdatum):validDate(p.startdatum)?datePart(p.startdatum):"";
   if(deadline&&deadline<NIP_DEADLINE_VANAF)return false;
+  // Oude werken uit 2024 en 2025 (werknummer begint met P24 of P25) niet meer tonen
+  if(NIP_OUDE_WERKNUMMERS.test(String(p.werknummer||"")))return false;
   if(laatsteImport&&p.laatsteImport!==laatsteImport)return false;
   if(p.status==="In uitvoering"||p.status==="Afgerond"||p.status==="Gefactureerd")return false;
   return !isIngeplandWerk(p,gepland);
