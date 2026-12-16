@@ -2,7 +2,7 @@
 // Nog in te plannen, loopt achter, lopende werken en te factureren — zonder langs drie schermen te gaan.
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-gate";
-import { Project, Employee, AvailEntry, TODAY_STR, fmtDate, plName, projectleiderKey, getAllAfds, geplandPct, regioVan, geplandeWerken, isIngeplandWerk } from "./basis";
+import { Project, Employee, AvailEntry, TODAY_STR, fmtDate, plName, projectleiderKey, getAllAfds, geplandPct, regioVan, geplandeWerken, isIngeplandWerk, isNogInTePlannen } from "./basis";
 
 type Rij = { p: Project; extra?: string; toon?: "rood" | "oranje" | "grijs" };
 
@@ -42,7 +42,7 @@ export function ProjectleidersView({ projects, employees, availability, laatsteI
     const mijn = projects.filter((p) => projectleiderKey(p, employees) === pl);
     const gepland = geplandeWerken(availability);
     const nog: Rij[] = mijn
-      .filter((p) => String(p.statusExcel || "").trim().toUpperCase() === "O" && (!laatsteImport || p.laatsteImport === laatsteImport) && !isIngeplandWerk(p, gepland))
+      .filter((p) => isNogInTePlannen(p, gepland, laatsteImport))
       .map((p) => ({ p, extra: p.afloopdatum ? `deadline ${fmtDate(p.afloopdatum)}` : "", toon: "grijs" as const }));
     const achter: Rij[] = []; const lopend: Rij[] = [];
     mijn.forEach((p) => {

@@ -9,7 +9,7 @@ import { useProjectIndexVersion } from "@/lib/project-index";
 import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { createIndexOpenProjectsProvider, type OpenProjectsProvider } from "@/lib/open-projects";
 import { OpenProjectsPanel } from "@/components/open-projects-panel";
-import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal, werkPlaats, plAliases, canonPl, geplandeWerken, isIngeplandWerk } from "./basis";
+import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal, werkPlaats, plAliases, canonPl, geplandeWerken, isNogInTePlannen } from "./basis";
 import { weerVoor } from "@/components/weer-advies";
 import { PL_TREFWOORDEN } from "@/lib/projectleiders";
 import { vraagNotitie } from "./schermen";
@@ -135,7 +135,7 @@ export function PlanEmployeeModal({employees,availability,empId,date,endDate,min
     const out:Project[]=[];
     for(const id of projectIndex.getOrder()){
       const p=getIndexedProject(id);
-      if(p&&String(p.statusExcel||"").trim().toUpperCase()==="O"&&!isIngeplandWerk(p,gepland))out.push(p);
+      if(p&&isNogInTePlannen(p,gepland))out.push(p);
       if(out.length>=200)break;
     }
     return out.sort((a,b)=>String(a.werknummer).localeCompare(String(b.werknummer),"nl",{numeric:true}));
@@ -1356,7 +1356,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   const openProjectsProvider=useMemo<OpenProjectsProvider<Project>>(()=>createIndexOpenProjectsProvider<Project>({
     index:projectIndex,
     // Status "O", maar uit de lijst zodra het werk in de planning staat (minstens één medewerker ingepland)
-    isHidden:p=>!isOpenWerk(p as Project)||aantalIngeplandRef.current(p as Project)>0||isIngeplandWerk(p as Project,geplandSetRef.current),
+    isHidden:p=>!isNogInTePlannen(p as Project,geplandSetRef.current,laatsteImport)||aantalIngeplandRef.current(p as Project)>0,
     getAfdelingen:p=>getAllAfds(p as Project),
     // De vestiging is de regio: filteren op Noord, Midden, Zuid of West
     getVestiging:p=>regioVan(p as Project),

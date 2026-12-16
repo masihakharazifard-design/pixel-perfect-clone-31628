@@ -524,6 +524,15 @@ export function geplandeWerken(availability:AvailEntry[]):Set<string>{
   }
   return s;
 }
+/** DE regel voor "Nog in te plannen", in alle lijsten gelijk:
+ *  alleen werken met Excel-status O (uit de laatste import) die nog nergens in de personeelsplanning staan.
+ *  Niet op O, al ingepland, of al in uitvoering/afgerond/gefactureerd = niet in de lijst. */
+export function isNogInTePlannen(p:Project,gepland:Set<string>,laatsteImport=""):boolean{
+  if(String(p.statusExcel||"").trim().toUpperCase()!=="O")return false;
+  if(laatsteImport&&p.laatsteImport!==laatsteImport)return false;
+  if(p.status==="In uitvoering"||p.status==="Afgerond"||p.status==="Gefactureerd")return false;
+  return !isIngeplandWerk(p,gepland);
+}
 export const isIngeplandWerk=(p:Project,gepland:Set<string>)=>gepland.has("id:"+p.id)||(!!werkKey(p.werknummer)&&gepland.has("wn:"+werkKey(p.werknummer)));
 export function projectleiderKey(p:Project,employees:Employee[]):string{return canonPl(plName(p,employees));}
 // Projectleiderkleuren: vaste reeks die duidelijk afwijkt van de afdelingskleuren

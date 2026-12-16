@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectIndex, geplandeWerken, isIngeplandWerk, type Project, type AvailEntry } from "./basis";
+import { projectIndex, geplandeWerken, isIngeplandWerk, isNogInTePlannen, type Project, type AvailEntry } from "./basis";
 
 const werk = (id: string, werknummer: string) => ({ id, werknummer, projectnaam: "x", statusExcel: "O" }) as unknown as Project;
 const rij = (x: Partial<AvailEntry>) => ({ id: Math.random().toString(), employeeId: "e1", date: "2026-12-16", startTime: "07:30", endTime: "16:00", status: "Ingepland", ...x }) as AvailEntry;
@@ -22,5 +22,18 @@ describe("al ingepland = niet meer bij nog in te plannen", () => {
   });
   it("vakantie telt niet", () => {
     expect(isIngeplandWerk(d, geplandeWerken([rij({ status: "Vakantie", note: "2026-300" })]))).toBe(false);
+  });
+});
+
+describe("regel nog in te plannen", () => {
+  const w = (x: Partial<Project>) => ({ id: "z" + Math.random(), werknummer: "2026-9" + Math.floor(Math.random() * 99), projectnaam: "x", statusExcel: "O", status: "Bevestigd", ...x }) as Project;
+  it("alleen O en niet ingepland", () => {
+    const o = w({}), nietO = w({ statusExcel: "U" }), gepland = w({});
+    projectIndex.rebuildProjectIndex([o, nietO, gepland]);
+    const g = geplandeWerken([{ id: "r", employeeId: "e", date: "2026-12-16", startTime: "07:30", endTime: "16:00", status: "Ingepland", projectId: gepland.id } as AvailEntry]);
+    expect(isNogInTePlannen(o, g)).toBe(true);
+    expect(isNogInTePlannen(nietO, g)).toBe(false);
+    expect(isNogInTePlannen(gepland, g)).toBe(false);
+    expect(isNogInTePlannen(w({ status: "Afgerond" }), g)).toBe(false);
   });
 });

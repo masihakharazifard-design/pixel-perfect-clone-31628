@@ -8,7 +8,7 @@ import { loadProjectMeta, saveProjectMeta, EMPTY_META } from "@/lib/store";
 import { useAuth } from "@/components/auth-gate";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { werkKey, type ImportRow } from "@/lib/excel-parse";
-import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, geplandeWerken, isIngeplandWerk, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, projectleiderKey, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
+import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, geplandeWerken, isNogInTePlannen, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, projectleiderKey, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
 import { PAGE_SIZE, ExcelImportModal } from "./importeren";
 
 // ===== EMPLOYEE FORM =====
@@ -145,8 +145,7 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
   const nogInplannenAlle=useMemo(()=>{
     const gepland=geplandeWerken(availability);
     return projects
-      .filter(p=>String(p.statusExcel||"").trim().toUpperCase()==="O"&&(!laatsteImport||p.laatsteImport===laatsteImport))
-      .filter(p=>!isIngeplandWerk(p,gepland))
+      .filter(p=>isNogInTePlannen(p,gepland,laatsteImport))
       .map(p=>({p,deadline:validDate(p.afloopdatum)?datePart(p.afloopdatum):validDate(p.startdatum)?datePart(p.startdatum):""}))
       .sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999")||String(a.p.werknummer).localeCompare(String(b.p.werknummer)));
   },[projects,availability,laatsteImport]);
