@@ -5,6 +5,7 @@ import { DEFAULT_PL_NAMEN, normPlAliases, eenPlNaam } from "@/lib/projectleiders
 import { feestdagenTussen, feestdagOp } from "@/lib/feestdagen";
 import { toDateStr, shiftDate, weekdayIdx, isWeekendStr, addWorkdays, workdayDiff, shiftPlanRows, schuifVolgendeOp } from "@/lib/werkdagen";
 import { createProjectIndex } from "@/lib/project-index";
+import { werkKey } from "@/lib/excel-parse";
 
 // Na een nieuwe publicatie bestaan de oude programmabestanden niet meer; een pagina die nog open stond
 // kan ze dan niet laden. In dat geval één keer de pagina herladen zodat de nieuwe versie wordt opgehaald.
@@ -501,6 +502,29 @@ export function canonPl(naam:string):string{
   if(!plSpelling.has(k))plSpelling.set(k,basis);
   return plSpelling.get(k)!;
 }
+// ===== Is een werk al ingepland? =====
+// Eén regel voor alle lijsten "Nog in te plannen". Een werk telt als ingepland als er een planningregel is
+// op dit werk, op een (dubbel ingelezen) werk met hetzelfde werknummer, of een regel (ook Bezet/Gereserveerd)
+// waarvan de omschrijving het werknummer noemt (bijv. planning van een werk dat later opnieuw is ingelezen).
+const AFWEZIG_ST=new Set(["Vakantie","Ziek","Vrij","Niet beschikbaar","Beschikbaar"]);
+export function geplandeWerken(availability:AvailEntry[]):Set<string>{
+  const s=new Set<string>();
+  for(const a of availability){
+    if(AFWEZIG_ST.has(a.status))continue;
+    if(a.projectId&&a.status==="Ingepland"){
+      s.add("id:"+a.projectId);
+      const p=getIndexedProject(a.projectId);const k=p?werkKey(p.werknummer):"";if(k)s.add("wn:"+k);
+    }
+    const note=String(a.note||"");
+    if(note&&(a.projectId||a.status==="Bezet"||a.status==="Gereserveerd")){
+      const eerste=note.split(" – ")[0].trim();
+      if(eerste&&getIndexedProjectsByWerknummer(eerste).length)s.add("wn:"+werkKey(eerste));
+      for(const m of note.matchAll(/\b\d{2,}[\d.\-/]*\d\b/g)){const k=werkKey(m[0]);if(k&&getIndexedProjectsByWerknummer(m[0]).length)s.add("wn:"+k);}
+    }
+  }
+  return s;
+}
+export const isIngeplandWerk=(p:Project,gepland:Set<string>)=>gepland.has("id:"+p.id)||(!!werkKey(p.werknummer)&&gepland.has("wn:"+werkKey(p.werknummer)));
 export function projectleiderKey(p:Project,employees:Employee[]):string{return canonPl(plName(p,employees));}
 // Projectleiderkleuren: vaste reeks die duidelijk afwijkt van de afdelingskleuren
 // (Stoffering turquoise, Schilderwerk koraal, Zonwering oranje), zodat het tweede kleurvlak altijd opvalt.

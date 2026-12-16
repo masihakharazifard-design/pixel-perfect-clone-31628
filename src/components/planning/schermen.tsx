@@ -8,7 +8,7 @@ import { loadProjectMeta, saveProjectMeta, EMPTY_META } from "@/lib/store";
 import { useAuth } from "@/components/auth-gate";
 import maasmondLogo from "@/assets/maasmond-logo.jpg";
 import { werkKey, type ImportRow } from "@/lib/excel-parse";
-import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, projectleiderKey, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
+import { Nav, Afdeling, ProjectStatus, AvailStatus, Functie, Project, getIndexedProject, Employee, AvailEntry, useDC, geplandeWerken, isIngeplandWerk, AFDS, FUNCS, STATS, TODAY_STR, validDate, fmtDate, datePart, nid, plName, projectleiderKey, getDominantStatus, getAllAfds, projStyle, DeptBadges, StatusBadge, AvailBadge, Btn, Input, werkLabel, regioVan, regioOpties, vestigingVan, REGIOS, RegioFilter, Select, ConfirmModal } from "./basis";
 import { PAGE_SIZE, ExcelImportModal } from "./importeren";
 
 // ===== EMPLOYEE FORM =====
@@ -143,17 +143,10 @@ export function Dashboard({projects,employees,availability,onNav,onOpenProject,o
   // Werken met status O die nog nergens zijn ingepland, op deadline gesorteerd (verlopen eerst)
   const [nipRegio,setNipRegio]=useState("");const [nipAfd,setNipAfd]=useState("");const [nipPl,setNipPl]=useState("");
   const nogInplannenAlle=useMemo(()=>{
-    const gepland=new Set<string>();
-    availability.forEach(a=>{
-      if(!a.projectId||a.status!=="Ingepland")return;
-      gepland.add("id:"+a.projectId);
-      const wp=getIndexedProject(a.projectId);
-      const k=wp?werkKey(wp.werknummer):"";
-      if(k)gepland.add(k);
-    });
+    const gepland=geplandeWerken(availability);
     return projects
       .filter(p=>String(p.statusExcel||"").trim().toUpperCase()==="O"&&(!laatsteImport||p.laatsteImport===laatsteImport))
-      .filter(p=>{const k=werkKey(p.werknummer);return !gepland.has("id:"+p.id)&&!(k&&gepland.has(k));})
+      .filter(p=>!isIngeplandWerk(p,gepland))
       .map(p=>({p,deadline:validDate(p.afloopdatum)?datePart(p.afloopdatum):validDate(p.startdatum)?datePart(p.startdatum):""}))
       .sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999")||String(a.p.werknummer).localeCompare(String(b.p.werknummer)));
   },[projects,availability,laatsteImport]);

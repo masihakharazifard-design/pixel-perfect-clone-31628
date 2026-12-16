@@ -2,7 +2,7 @@
 // Nog in te plannen, loopt achter, lopende werken en te factureren — zonder langs drie schermen te gaan.
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-gate";
-import { Project, Employee, AvailEntry, TODAY_STR, fmtDate, plName, projectleiderKey, getAllAfds, geplandPct, regioVan } from "./basis";
+import { Project, Employee, AvailEntry, TODAY_STR, fmtDate, plName, projectleiderKey, getAllAfds, geplandPct, regioVan, geplandeWerken, isIngeplandWerk } from "./basis";
 
 type Rij = { p: Project; extra?: string; toon?: "rood" | "oranje" | "grijs" };
 
@@ -40,9 +40,9 @@ export function ProjectleidersView({ projects, employees, availability, laatsteI
 
   const data = useMemo(() => {
     const mijn = projects.filter((p) => projectleiderKey(p, employees) === pl);
-    const gepland = new Set(availability.filter((a) => a.projectId && a.status === "Ingepland").map((a) => a.projectId!));
+    const gepland = geplandeWerken(availability);
     const nog: Rij[] = mijn
-      .filter((p) => String(p.statusExcel || "").trim().toUpperCase() === "O" && (!laatsteImport || p.laatsteImport === laatsteImport) && !gepland.has(p.id))
+      .filter((p) => String(p.statusExcel || "").trim().toUpperCase() === "O" && (!laatsteImport || p.laatsteImport === laatsteImport) && !isIngeplandWerk(p, gepland))
       .map((p) => ({ p, extra: p.afloopdatum ? `deadline ${fmtDate(p.afloopdatum)}` : "", toon: "grijs" as const }));
     const achter: Rij[] = []; const lopend: Rij[] = [];
     mijn.forEach((p) => {
@@ -50,7 +50,7 @@ export function ProjectleidersView({ projects, employees, availability, laatsteI
       const gp = geplandPct(p, availability, TODAY_STR);
       const verschil = gp === null ? null : (p.gereedPct ?? 0) - gp;
       if (verschil !== null && verschil < -5 && gp! > 0) achter.push({ p, extra: `${p.gereedPct ?? 0}% gereed, planning ${gp}%`, toon: verschil < -20 ? "rood" : "oranje" });
-      else if (gepland.has(p.id) || p.status === "In uitvoering") lopend.push({ p, extra: gp === null ? p.status : `${p.gereedPct ?? 0}% gereed`, toon: "grijs" });
+      else if (isIngeplandWerk(p, gepland) || p.status === "In uitvoering") lopend.push({ p, extra: gp === null ? p.status : `${p.gereedPct ?? 0}% gereed`, toon: "grijs" });
     });
     const fact: Rij[] = mijn.filter((p) => p.status === "Afgerond").map((p) => ({ p, extra: p.aanneemsom ? p.aanneemsom.toLocaleString("nl-NL", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }) : "afgerond", toon: "grijs" as const }));
     return { nog, achter, lopend, fact };
