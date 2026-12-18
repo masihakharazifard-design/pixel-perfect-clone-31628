@@ -670,7 +670,12 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   };
   const [teamChoice,setTeamChoice]=useState<{block:AvailEntry;empId:string;date:string;teamRows:AvailEntry[]}|null>(null);
   const [overlapAsk,setOverlapAsk]=useState<{entries:AvailEntry[];warnings:PlanConflict[];removeIds?:string[];checkFirst?:boolean}|null>(null);
-  const filters=settings.planFilters?.length?settings.planFilters:DEFAULT_PLAN_FILTERS;
+  // Welke afdelingsknoppen aan/uit staan, onthoudt elke computer zelf (niet meer voor iedereen tegelijk):
+  // eerst zette één collega Stoffering uit en zag niemand meer de Stoffering-planning.
+  const FILTER_KEY="mm-planfilters-uit";
+  const [filtersUit,setFiltersUit]=useState<string[]>(()=>{try{const v=JSON.parse(localStorage.getItem(FILTER_KEY)||"[]");return Array.isArray(v)?v:[];}catch{return [];}});
+  useEffect(()=>{try{localStorage.setItem(FILTER_KEY,JSON.stringify(filtersUit));}catch{/* privémodus */}},[filtersUit]);
+  const filters=(settings.planFilters?.length?settings.planFilters:DEFAULT_PLAN_FILTERS).map(f=>({...f,actief:!filtersUit.includes(f.id)}));
   const teamColors=settings.teamColors||{};
   const statusColors=settings.statusColors||{};
   const projectColors=settings.projectColors||{};
@@ -713,7 +718,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
   const canActSilent=(projectId?:string|null,empId?:string|null)=>!projectId||(!!visProj(projectId)&&(!empId||visEmpIds.has(empId)));
 
   const saveFilters=(list:PlanFilter[])=>onSaveSettings({...settings,planFilters:list});
-  const toggleFilter=(id:string)=>saveFilters(filters.map(f=>f.id===id?{...f,actief:!f.actief}:f));
+  const toggleFilter=(id:string)=>setFiltersUit(cur=>cur.includes(id)?cur.filter(x=>x!==id):[...cur,id]);
   const setTeamColor=(key:string,kleur:string)=>onSaveSettings({...settings,teamColors:{...teamColors,[key]:kleur}});
 
   // ===== Handmatige volgorde van medewerkers (alleen weergave) =====
@@ -1271,6 +1276,14 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       if(p&&(!plFilter.length||plFilter.includes(projectleiderKey(p,employees)))&&(!regioFilter||regioVan(p)===regioFilter))s.add(a.employeeId);});
     return s;
   },[plFilter,regioFilter,avIdx,visibleDateStrings,visProj,employees]);
+  // Hoeveel planning in de zichtbare periode valt weg door uitgezette afdelingsknoppen?
+  const verborgenDoorAfd=useMemo(()=>{
+    if(activeAfds.length===0||filters.filter(f=>f.afdeling).every(f=>f.actief))return{aantal:0,afds:[] as string[]};
+    let n=0;const afds=new Set<string>();
+    planRows(avIdx.forDates(visibleDateStrings)).forEach(a=>{const p=getIndexedProject(a.projectId);if(p&&!projectVisible(p)){n++;getAllAfds(p).forEach(x=>{if(!activeAfds.includes(x))afds.add(x);});}});
+    return{aantal:n,afds:[...afds]};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[avIdx,visibleDateStrings,afdKey,projVersion]);
   // Filter op projectleider/regio verbergt nooit medewerkers: iedereen blijft zichtbaar (ook om in te plannen);
   // alleen de blokken van andere projectleiders/regio's worden weggelaten.
   const shownEmp=visEmp;
@@ -1457,6 +1470,10 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
         {regioFilter&&<button onClick={()=>setRegioFilter("")} className="text-xs text-[#1E3A7B] font-semibold">Wis regio</button>}
       </div>
     </div>
+    {verborgenDoorAfd.aantal>0&&<div role="status" className="flex items-center gap-3 flex-wrap rounded-md border border-[#F6DCA5] bg-[#FEF3DC] px-3 py-2 text-xs text-[#7A4A00]">
+      <span><b>{verborgenDoorAfd.aantal} ingeplande {verborgenDoorAfd.aantal===1?"dag":"dagen"}</b> in deze periode {verborgenDoorAfd.aantal===1?"is":"zijn"} verborgen omdat {verborgenDoorAfd.afds.join(" en ")} uit {verborgenDoorAfd.afds.length===1?"staat":"staan"}.</span>
+      <button onClick={()=>setFiltersUit([])} className="px-2.5 py-1 rounded-md bg-[#1E3A7B] text-white font-semibold hover:bg-[#172E63]">Alles tonen</button>
+    </div>}
     {(plFilter||regioFilter)&&shownEmp.length===0&&<p className="text-xs text-[#5F6673]">Geen medewerkers ingepland op werken{plFilter.length?` van ${plFilter.join(", ")}`:""}{regioFilter?` in regio ${regioFilter}`:""} in deze periode.</p>}
 
     {view==="dag"&&<div className="space-y-3">
@@ -1645,7 +1662,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       </div>
     </div>}
 
-    {showFilters&&<FilterManagerModal filters={filters} onSave={saveFilters} onClose={()=>setShowFilters(false)}/>}
+    {showFilters&&<FilterManagerModal filters={filters} onSave={list=>{setFiltersUit(list.filter(x=>!x.actief).map(x=>x.id));return saveFilters(list.map(x=>({...x,actief:true})));}} onClose={()=>setShowFilters(false)}/>}
     {projMenu&&<PlanEmployeeModal employees={visEmp.length?visEmp:employees} availability={availability} multiEmployeeSelect
       empId="" date={toDateStr(validDate(projMenu.startdatum)?new Date(projMenu.startdatum):refDate)}
       startTime={timePart(projMenu.startdatum)||WORKDAY_START} endTime={timePart(projMenu.afloopdatum)||WORKDAY_END} projectId={projMenu.id}
