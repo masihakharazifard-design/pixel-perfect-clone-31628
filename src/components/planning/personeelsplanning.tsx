@@ -1272,8 +1272,9 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       if(p&&(!plFilter.length||plFilter.includes(projectleiderKey(p,employees)))&&(!regioFilter||regioVan(p)===regioFilter))s.add(a.employeeId);});
     return s;
   },[plFilter,regioFilter,avIdx,visibleDateStrings,visProj,employees]);
-  // Regiofilter zonder projectleiderfilter: ook medewerkers die zelf in die regio werken
-  const shownEmp=plEmpIds?visEmp.filter(e=>plEmpIds.has(e.id)||(!plFilter.length&&!!regioFilter&&e.regio===regioFilter)):visEmp;
+  // Filter op projectleider/regio verbergt nooit medewerkers: iedereen blijft zichtbaar (ook om in te plannen);
+  // alleen de blokken van andere projectleiders/regio's worden weggelaten.
+  const shownEmp=visEmp;
   // ===== Regen bij schilderwerk =====
   // Voor schilderwerk in de komende 14 dagen: regenverwachting op de plaats van het werk (Open-Meteo, 1 uur gecachet)
   const [regenDagen,setRegenDagen]=useState<Map<string,Set<string>>>(()=>new Map());
