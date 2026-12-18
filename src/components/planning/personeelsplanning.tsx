@@ -8,7 +8,6 @@ import { werkKey } from "@/lib/excel-parse";
 import { useProjectIndexVersion } from "@/lib/project-index";
 import { buildAvailabilityIndexes } from "@/lib/availability-index";
 import { createIndexOpenProjectsProvider, type OpenProjectsProvider } from "@/lib/open-projects";
-import { OpenProjectsPanel } from "@/components/open-projects-panel";
 import { Afdeling, AvailStatus, Project, projectIndex, getIndexedProject, getIndexedProjectsByWerknummer, searchIndexedProjects, Employee, AvailEntry, FixedFreeSeries, WORKDAY_START, WORKDAY_END, geldigeTijd, defaultStartFor, toMin, fromMin, AppSettings, sortEmployeesByPlanningOrder, DEFAULT_DC, useDC, AS, DAYS_NL, DAYS_FULL, MONTHS_NL, AFDS, AVAIL_STATS, ABSENCE_STATS, TODAY_STR, validDate, fmtDate, timePart, getDHol, holidayColorOf, withAlpha, WD_LABELS, WD_FULL, nid, abbrevName, plName, tooltipText, getDatesInRange, getWeekNumber, getAllAfds, primaryAfd, planRows, benodigd, PlanStatus, DEFAULT_BADGE_COLORS, PLAN_STATUS_LABEL, overlaps, PlanConflict, findConflicts, blockingOnly, isGeblokkeerd, metMeeschuiven, warningsOnly, conflictLine, teamKey, teamColor, projectleiderKey, projectleiderColorOf, werkAfdKleur, isSchilderwerk, planBlockBg, TWO_LINES, teamForDay, teamRowsForDay, byVolgorde, dayPlanRows, normalizeFirstOfDay, firstStartMismatch, applyFirstOfDay, dayBlockState, statusColorOf, statusBgOf, absenceStyle, borderColorOf, badgeColorOf, badgeStyle, PlanFilter, DEFAULT_PLAN_FILTERS, getWeekDays, Btn, Input, regioVan, regioOpties, RegioFilter, Select, Modal, werkPlaats, plAliases, canonPl, geplandeWerken, isNogInTePlannen } from "./basis";
 import { weerVoor } from "@/components/weer-advies";
 import { PL_TREFWOORDEN } from "@/lib/projectleiders";
@@ -1631,11 +1630,6 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     </div>
     )}
 
-    {/* ===== Openstaande werken ===== */}
-    <OpenProjectsPanel<Project> openProjectsProvider={openProjectsProvider} afdelingenKey={openAfdKey}
-      projectVersion={projVersion} planningVersion={planningVersion} getRowData={openRowData} vestigingOpties={openRegios} afdelingOpties={openAfds} plOpties={openPls}
-      onOpen={onOpenProject} onPlan={p=>setProjMenu(p)}
-      onDragStartProject={id=>setDragProject(id)} onDragEndProject={()=>setDragProject(null)}/>
 
     <div className="flex items-center gap-4 flex-wrap">
       {filters.map(f=><div key={f.id} className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm" style={{backgroundColor:f.kleur}}/><span className="text-xs text-[#5F6673]">{f.naam}</span></div>)}
