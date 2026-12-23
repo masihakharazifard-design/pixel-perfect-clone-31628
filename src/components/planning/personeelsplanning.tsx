@@ -523,6 +523,29 @@ export function ResizeHandle({small,active,label,onStart,onOpen}:{small:boolean;
   </>;
 }
 
+// Maakt de tabel precies zo hoog als er ruimte is tot de onderkant van het scherm. Zo blijft de
+// horizontale schuifbalk (maand/kwartaal) altijd in beeld in plaats van onder de schermrand.
+export function passendHoog(el:HTMLDivElement|null){
+  if(!el)return;
+  let houder=el.parentElement;
+  while(houder&&!/auto|scroll/.test(getComputedStyle(houder).overflowY))houder=houder.parentElement;
+  const meet=()=>{
+    const onder=houder?houder.getBoundingClientRect().bottom:window.innerHeight;
+    const boven=el.getBoundingClientRect().top+(houder?houder.scrollTop:0);
+    const hoogte=`${Math.max(300,Math.floor(Math.min(onder,window.innerHeight)-boven-16))}px`;
+    if(el.style.maxHeight!==hoogte)el.style.maxHeight=hoogte;
+  };
+  meet();
+  // Ook opnieuw meten als de knoppen of meldingen boven de tabel meer of minder ruimte innemen
+  const ro=new ResizeObserver(meet);
+  if(houder)ro.observe(houder);
+  if(el.parentElement)Array.from(el.parentElement.children).forEach(k=>{if(k!==el)ro.observe(k);});
+  const mo=new MutationObserver(meet);
+  if(el.parentElement)mo.observe(el.parentElement,{childList:true});
+  window.addEventListener("resize",meet);
+  return()=>{ro.disconnect();mo.disconnect();window.removeEventListener("resize",meet);};
+}
+
 // Krijgt bewust NIET de volledige projectenlijst als prop: alle projectdata komt
 // uit de centrale projectindex met O(1) lookups.
 // ===== Weekweergave op de telefoon, zoals Google Agenda =====
@@ -1526,7 +1549,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
       onOpenProject={onOpenProject} onVorige={()=>navigate(-1)} onVolgende={()=>navigate(1)} onDag={d=>{setRefDate(new Date(d));setView("dag");}}/>}
     {((view==="week"&&!smal)||view==="maand")&&(
     // Eigen scrolgebied: zo blijft de kopregel met de dagen bovenaan staan bij naar beneden scrollen
-    <div className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-auto mm-tabel" style={{maxHeight:"calc(100vh - 210px)"}}>
+    <div ref={passendHoog} className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-auto mm-tabel mm-schuif">
       {/* Vaste tabelindeling: elke dag is even breed, lange teksten lopen nooit een kolom op */}
       <table className={`text-xs ${view==="week"?"w-full":""}`} style={{tableLayout:"fixed",minWidth:`${NAAM_B+dates.length*(view==="week"?(smal?84:120):MONTH_COL_W)}px`,...(view==="maand"?{width:`${NAAM_B+dates.length*MONTH_COL_W}px`}:null)}}>
         <thead className="bg-[#F2F4F7] sticky top-0 z-10">
@@ -1609,7 +1632,7 @@ export function PersoneelsplanningView({employees,availability,settings,onSaveSe
     )}
 
     {view==="kwartaal"&&(
-    <div className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-auto mm-tabel" style={{maxHeight:"calc(100vh - 210px)"}}>
+    <div ref={passendHoog} className="bg-white rounded-lg border border-[rgba(15,23,42,0.06)] overflow-auto mm-tabel mm-schuif">
       <table className="text-xs" style={{tableLayout:"fixed",width:`${NAAM_B+weeks.length*QUARTER_COL_W}px`}}>
         <thead className="bg-[#F2F4F7] sticky top-0 z-10">
           <tr>

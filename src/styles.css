@@ -224,6 +224,12 @@ body { font-family: var(--font-ui); font-size: 14px; line-height: 21px; color: #
 .mm-werkvlak { background: var(--mm-werkvlak); }
 .mm-rail { background: var(--mm-rail); color: #23272f; border: 1px solid var(--mm-lijn); }
 .mm-rail { scrollbar-width: thin; scrollbar-color: rgba(15, 23, 42, 0.18) transparent; }
+/* Planningstabel: schuifbalken altijd duidelijk zichtbaar */
+.mm-schuif::-webkit-scrollbar { width: 12px; height: 16px; }
+.mm-schuif::-webkit-scrollbar-track { background: #EEF1F5; }
+.mm-schuif::-webkit-scrollbar-thumb { background: #8A97B1; border-radius: 8px; border: 3px solid #EEF1F5; }
+.mm-schuif::-webkit-scrollbar-thumb:hover { background: #1E3A7B; }
+.mm-schuif::-webkit-scrollbar-corner { background: #EEF1F5; }
 .mm-topbalk { background: var(--mm-werkvlak); border-bottom: 1px solid var(--mm-lijn); }
 /* Kaarten en tegels: zacht en warm, zonder rand of schaduw */
 .mm-kaart, .bg-white.rounded-lg.border {
